@@ -27,6 +27,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connectionTimeoutMillis: 5000,
     });
 
+    this.pool.on('error', (err) => {
+      this.logger.warn(`PostgreSQL client error: ${err.message}`);
+    });
+
     try {
       await this.pool.query('SELECT 1');
       this.logger.log('✅ Database connected successfully');
