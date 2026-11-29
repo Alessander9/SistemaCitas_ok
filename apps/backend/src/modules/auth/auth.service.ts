@@ -135,12 +135,44 @@ export class AuthService {
     `;
     const params: unknown[] = [email.toLowerCase().trim()];
 
-    if (clinicSlug) {
+    if (clinicSlug && clinicSlug.toLowerCase().trim() !== 'global') {
       query += ` AND c.slug = $2`;
       params.push(clinicSlug.toLowerCase().trim());
     }
 
-    const { rows: users } = await this.db.query<UserDbRow>(query, params);
+    let { rows: users } = await this.db.query<UserDbRow>(query, params);
+
+    // Fallback: si no se encontró con el slug proporcionado, buscar por email directamente
+    if (users.length === 0 && clinicSlug) {
+      const fallbackQuery = `
+        SELECT 
+          u.id,
+          u.clinic_id,
+          u.email,
+          u.password_hash,
+          u.first_name,
+          u.last_name,
+          u.is_active,
+          u.deleted_at,
+          c.name AS clinic_name,
+          c.slug AS clinic_slug,
+          c.is_active AS clinic_is_active,
+          c.deleted_at AS clinic_deleted_at,
+          EXISTS (
+            SELECT 1
+            FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = u.id AND r.name = 'SUPER_ADMIN'
+          ) AS is_super_admin
+        FROM users u
+        JOIN clinics c ON c.id = u.clinic_id
+        WHERE u.email = $1 AND u.deleted_at IS NULL
+      `;
+      const fallbackResult = await this.db.query<UserDbRow>(fallbackQuery, [email.toLowerCase().trim()]);
+      if (fallbackResult.rows.length > 0) {
+        users = fallbackResult.rows;
+      }
+    }
 
     if (users.length === 0) {
       throw new UnauthorizedException('Credenciales incorrectas.');

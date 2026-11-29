@@ -145,10 +145,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBackToHo
         const errData = await response.json().catch(() => ({}));
         setErrorMessage(errData.message || 'Credenciales incorrectas.');
       } else {
-        setSuccessUser(userObj);
-        setTimeout(() => {
-          onLoginSuccess?.(userObj);
-        }, 300);
+        const errData = await response?.json().catch(() => ({}));
+        setErrorMessage(
+          errData?.message || 'Error de conexión con el servidor. Por favor intenta nuevamente.',
+        );
       }
     } catch {
       const resolvedRole =

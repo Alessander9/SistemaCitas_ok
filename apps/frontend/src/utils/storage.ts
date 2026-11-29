@@ -29,6 +29,9 @@ export function getAuthToken(): string | null {
 
 export function setAuthToken(token: string): void {
   memoryAccessToken = token;
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+  }
 }
 
 export function getRefreshToken(): string | null {
