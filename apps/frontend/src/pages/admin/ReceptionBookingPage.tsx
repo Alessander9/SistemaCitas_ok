@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import '../dashboards/ClinicalDashboard.css';
 import { MaterialIcon } from '../../components/ui/MaterialIcon';
+import { fetchPatientByDocument } from '../../services/api/patients.api';
+import { getAuthHeaders } from '../../services/api/http';
 import {
   IconCalendar,
   IconSearch,
@@ -35,20 +37,44 @@ const SERVICE_PRICES: Record<string, string> = {
   'Punción Seca y Electroterapia': 'S/ 90.00',
 };
 
-const WEEK_DAYS = [
-  { key: 'lun', dayName: 'Lun', dayNum: '11', label: 'Lunes 11 Sep' },
-  { key: 'mar', dayName: 'Mar', dayNum: '12', label: 'Martes 12 Sep' },
-  { key: 'mie', dayName: 'Mié', dayNum: '13', label: 'Hoy (Miércoles 13 Sep)', isToday: true },
-  { key: 'jue', dayName: 'Jue', dayNum: '14', label: 'Mañana (Jueves 14 Sep)' },
-  { key: 'vie', dayName: 'Vie', dayNum: '15', label: 'Viernes 15 Sep' },
-  { key: 'sab', dayName: 'Sáb', dayNum: '16', label: 'Sábado 16 Sep' },
-];
+function buildWeekDays() {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMonday);
+  const keys = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
+  const shortNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const longNames = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const todayIso = now.toISOString().split('T')[0];
+
+  return keys.map((key, idx) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + idx);
+    const iso = d.toISOString().split('T')[0];
+    const isToday = iso === todayIso;
+    return {
+      key,
+      iso,
+      dayName: shortNames[idx],
+      dayNum: String(d.getDate()),
+      label: isToday
+        ? `Hoy (${longNames[idx]} ${d.getDate()} ${months[d.getMonth()]})`
+        : `${longNames[idx]} ${d.getDate()} ${months[d.getMonth()]}`,
+      isToday,
+    };
+  });
+}
+
+const WEEK_DAYS = buildWeekDays();
 
 export const ReceptionBookingPage: React.FC<ReceptionBookingPageProps> = ({
   onNavigateToCash,
   onBack,
 }) => {
-  const [selectedDay, setSelectedDay] = useState('mie');
+  const defaultDayKey = WEEK_DAYS.find((d) => d.isToday)?.key || 'lun';
+  const [selectedDay, setSelectedDay] = useState(defaultDayKey);
   const [doctorFilter, setDoctorFilter] = useState('all');
   const [roomFilter, setRoomFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -68,6 +94,36 @@ export const ReceptionBookingPage: React.FC<ReceptionBookingPageProps> = ({
   const [newPrice, setNewPrice] = useState('S/ 100.00');
   const [newPayMode, setNewPayMode] = useState<'immediate' | 'post_consultation'>('immediate');
   const [isUrgent, setIsUrgent] = useState(false);
+  const [dniLookupStatus, setDniLookupStatus] = useState<'idle' | 'loading' | 'found' | 'not-found'>('idle');
+
+  useEffect(() => {
+    const cleanDni = newDni.trim();
+    if (!isBookingModalOpen || !/^\d{8}$/.test(cleanDni)) {
+      setDniLookupStatus('idle');
+      return;
+    }
+
+    let cancelled = false;
+    setDniLookupStatus('loading');
+
+    fetchPatientByDocument({ documentType: 'DNI', documentNumber: cleanDni }).then((res) => {
+      if (cancelled) return;
+      if (res.status === 'found') {
+        const fullName = `${res.patient.firstName} ${res.patient.lastName}`.trim();
+        if (fullName) setNewName(fullName);
+        if (res.patient.phone) setNewPhone((prev) => prev || res.patient.phone || '');
+        setDniLookupStatus('found');
+      } else if (res.status === 'not-found') {
+        setDniLookupStatus('not-found');
+      } else {
+        setDniLookupStatus('idle');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [newDni, isBookingModalOpen]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -87,146 +143,50 @@ export const ReceptionBookingPage: React.FC<ReceptionBookingPageProps> = ({
     setIsBookingModalOpen(true);
   };
 
-  const handleQuickPatient = (dni: string, name: string, phone: string) => {
-    setNewDni(dni);
-    setNewName(name);
-    setNewPhone(phone);
-    showToast(`Datos del paciente ${name} cargados.`);
-  };
-
   const [slotsData, setSlotsData] = useState<Record<string, SlotItem[]>>({
-    mie: [
-      {
-        id: 's-1',
-        time: '08:30 AM',
-        doctor: 'Lic. María González',
-        room: 'Box 101',
-        patient: 'María Santos López',
-        dni: '45892110',
-        service: 'Terapia Manual Ortopédica',
-        price: 'S/ 80.00',
-        paid: true,
-        status: 'occupied',
-        statusLabel: 'En Sala de Espera',
-      },
-      {
-        id: 's-2',
-        time: '09:15 AM',
-        doctor: 'Dr. Carlos Mendoza',
-        room: 'Box 102',
-        status: 'available',
-      },
-      {
-        id: 's-3',
-        time: '10:00 AM',
-        doctor: 'Lic. María González',
-        room: 'Box 101',
-        patient: 'Carlos Benítez Vega',
-        dni: '72109845',
-        service: 'Rehabilitación Deportiva',
-        price: 'S/ 100.00',
-        paid: true,
-        status: 'occupied',
-        statusLabel: 'En Consulta Médica',
-      },
-      {
-        id: 's-4',
-        time: '11:00 AM',
-        doctor: 'Dr. Carlos Mendoza',
-        room: 'Box 102',
-        patient: 'Rosa Morales Silva',
-        dni: '09843211',
-        service: 'Consulta Traumatológica',
-        price: 'S/ 150.00',
-        paid: false,
-        status: 'occupied',
-        statusLabel: 'Por Llegar',
-      },
-      {
-        id: 's-5',
-        time: '11:45 AM',
-        doctor: 'Lic. María González',
-        room: 'Box 101',
-        patient: 'Jorge Ramírez Castro',
-        dni: '41209384',
-        service: 'Descarga Muscular Completa',
-        price: 'S/ 70.00',
-        paid: true,
-        status: 'occupied',
-        statusLabel: 'Por Llegar',
-      },
-      {
-        id: 's-6',
-        time: '12:30 PM',
-        doctor: 'Lic. Andrea Ruiz',
-        room: 'Box 103',
-        status: 'available',
-      },
-      // Tarde
-      {
-        id: 's-7',
-        time: '03:00 PM',
-        doctor: 'Lic. Andrea Ruiz',
-        room: 'Box 103',
-        patient: 'Andrés Mendoza Alva',
-        dni: '47829103',
-        service: 'Punción Seca y Electroterapia',
-        price: 'S/ 90.00',
-        paid: true,
-        status: 'occupied',
-        statusLabel: 'Confirmada',
-      },
-      {
-        id: 's-8',
-        time: '04:00 PM',
-        doctor: 'Lic. María González',
-        room: 'Box 101',
-        status: 'available',
-      },
-      {
-        id: 's-9',
-        time: '05:00 PM',
-        doctor: 'Dr. Carlos Mendoza',
-        room: 'Box 102',
-        status: 'blocked',
-        service: 'Junta Médica Traumatología',
-      },
-      {
-        id: 's-10',
-        time: '06:00 PM',
-        doctor: 'Lic. Andrea Ruiz',
-        room: 'Gimnasio Terapéutico',
-        status: 'available',
-      },
-    ],
-    lun: [
-      { id: 'lun-1', time: '08:30 AM', doctor: 'Lic. María González', room: 'Box 101', patient: 'Mariana Ríos Soto', dni: '44219830', service: 'Rehabilitación Deportiva', price: 'S/ 100.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-      { id: 'lun-2', time: '09:45 AM', doctor: 'Dr. Carlos Mendoza', room: 'Box 102', patient: 'Gonzalo Vera Paz', dni: '08921433', service: 'Consulta Traumatológica', price: 'S/ 150.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-      { id: 'lun-3', time: '11:00 AM', doctor: 'Lic. Andrea Ruiz', room: 'Box 103', status: 'available' },
-      { id: 'lun-4', time: '03:30 PM', doctor: 'Lic. María González', room: 'Box 101', status: 'available' },
-    ],
-    mar: [
-      { id: 'mar-1', time: '08:30 AM', doctor: 'Lic. María González', room: 'Box 101', patient: 'Renato Silva Cano', dni: '71928341', service: 'Terapia Manual Ortopédica', price: 'S/ 80.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-      { id: 'mar-2', time: '10:00 AM', doctor: 'Dr. Carlos Mendoza', room: 'Box 102', status: 'available' },
-      { id: 'mar-3', time: '03:00 PM', doctor: 'Lic. Andrea Ruiz', room: 'Box 103', patient: 'Sofía Navarro Cruz', dni: '46821905', service: 'Punción Seca y Electroterapia', price: 'S/ 90.00', paid: false, status: 'occupied', statusLabel: 'Pendiente' },
-    ],
-    jue: [
-      { id: 'jue-1', time: '09:00 AM', doctor: 'Lic. María González', room: 'Box 101', patient: 'Diego Herrera Solís', dni: '43190822', service: 'Rehabilitación Deportiva', price: 'S/ 100.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-      { id: 'jue-2', time: '10:30 AM', doctor: 'Dr. Carlos Mendoza', room: 'Box 102', status: 'available' },
-      { id: 'jue-3', time: '04:00 PM', doctor: 'Lic. Andrea Ruiz', room: 'Box 103', status: 'available' },
-    ],
-    vie: [
-      { id: 'vie-1', time: '08:30 AM', doctor: 'Lic. María González', room: 'Box 101', patient: 'Patricia Gil Díaz', dni: '09128374', service: 'Terapia Manual Ortopédica', price: 'S/ 80.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-      { id: 'vie-2', time: '11:00 AM', doctor: 'Dr. Carlos Mendoza', room: 'Box 102', status: 'available' },
-      { id: 'vie-3', time: '03:30 PM', doctor: 'Lic. Andrea Ruiz', room: 'Gimnasio Terapéutico', patient: 'Joaquín Rivas Castro', dni: '72910482', service: 'Descarga Muscular Completa', price: 'S/ 70.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-    ],
-    sab: [
-      { id: 'sab-1', time: '08:30 AM', doctor: 'Lic. María González', room: 'Box 101', patient: 'Guillermo Paz Loyola', dni: '40192837', service: 'Descarga Muscular Completa', price: 'S/ 70.00', paid: true, status: 'occupied', statusLabel: 'Confirmada' },
-      { id: 'sab-2', time: '10:00 AM', doctor: 'Dr. Carlos Mendoza', room: 'Box 102', status: 'available' },
-    ],
+    lun: [],
+    mar: [],
+    mie: [],
+    jue: [],
+    vie: [],
+    sab: [],
   });
 
-  const currentSlots = slotsData[selectedDay] || slotsData.mie;
+  useEffect(() => {
+    let mounted = true;
+    const dayObj = WEEK_DAYS.find((d) => d.key === selectedDay);
+    if (!dayObj) return;
+    fetch(`/api/appointments?date=${dayObj.iso}`, { headers: getAuthHeaders() })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!mounted || !Array.isArray(rows)) return;
+        const mapped: SlotItem[] = rows.map((a: Record<string, unknown>, idx: number) => ({
+          id: String(a.id || `slot-${idx}`),
+          time: String(a.startTime || '—').slice(0, 5),
+          doctor: String(a.professionalName || 'Por asignar'),
+          room: a.roomNumber ? `Box ${String(a.roomNumber)}` : 'Consultorio',
+          patient:
+            String(a.patientName || '').trim() ||
+            `${String(a.patientFirstName || '')} ${String(a.patientLastName || '')}`.trim() ||
+            'Paciente',
+          dni: String(a.patientDni || '—'),
+          service: String(a.serviceName || 'Consulta'),
+          price: `S/ ${(Number(a.price ?? a.servicePrice ?? 0)).toFixed(2)}`,
+          paid: String(a.paymentStatus || '').toLowerCase() === 'paid',
+          status: 'occupied',
+          statusLabel: String(a.status || 'Confirmada'),
+        }));
+        setSlotsData((prev) => ({ ...prev, [selectedDay]: mapped }));
+      })
+      .catch(() => {
+        if (mounted) setSlotsData((prev) => ({ ...prev, [selectedDay]: [] }));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [selectedDay]);
+
+  const currentSlots = slotsData[selectedDay] || [];
   const occupiedCount = currentSlots.filter((s) => s.status === 'occupied').length;
   const capacityPct = Math.round((occupiedCount / Math.max(1, currentSlots.length)) * 100);
 
@@ -694,39 +654,32 @@ export const ReceptionBookingPage: React.FC<ReceptionBookingPageProps> = ({
                     <span className="form-section-badge">IDENTIFICACIÓN</span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700 }}>Auto-completar:</span>
-                    <button
-                      type="button"
-                      className="btn-action-ghost"
-                      style={{ padding: '0.2rem 0.6rem', fontSize: '0.72rem', background: '#ffffff', borderColor: '#bae6fd', color: '#0284c7', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                      onClick={() => handleQuickPatient('74819203', 'Luciana Paredes Soto', '987 654 321')}
-                    >
-                      <MaterialIcon name="bolt" size={14} />
-                      <span>Luciana Paredes (DNI 74819203)</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-action-ghost"
-                      style={{ padding: '0.2rem 0.6rem', fontSize: '0.72rem', background: '#ffffff', borderColor: '#bae6fd', color: '#0284c7', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                      onClick={() => handleQuickPatient('48291044', 'Gonzalo Salazar Diez', '912 345 678')}
-                    >
-                      <MaterialIcon name="bolt" size={14} />
-                      <span>Gonzalo Salazar (DNI 48291044)</span>
-                    </button>
-                  </div>
-
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr 1.2fr', gap: '0.65rem' }}>
                     <div className="input-field-wrap">
                       <label className="input-field-label">DNI / Documento *</label>
                       <input
                         type="text"
                         className="modern-form-input"
-                        placeholder="72109845"
+                        placeholder="Ej. 73766954"
                         required
                         value={newDni}
                         onChange={(e) => setNewDni(e.target.value)}
                       />
+                      {dniLookupStatus === 'loading' && (
+                        <small style={{ color: '#0284c7', fontSize: '0.72rem', marginTop: '3px', display: 'block' }}>
+                          Consultando DNI...
+                        </small>
+                      )}
+                      {dniLookupStatus === 'found' && (
+                        <small style={{ color: '#059669', fontSize: '0.72rem', marginTop: '3px', display: 'block', fontWeight: 600 }}>
+                          ✓ Datos encontrados
+                        </small>
+                      )}
+                      {dniLookupStatus === 'not-found' && (
+                        <small style={{ color: '#64748b', fontSize: '0.72rem', marginTop: '3px', display: 'block' }}>
+                          No encontrado. Ingresa manualmente.
+                        </small>
+                      )}
                     </div>
                     <div className="input-field-wrap">
                       <label className="input-field-label">Nombre Completo *</label>

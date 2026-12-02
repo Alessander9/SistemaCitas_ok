@@ -40,33 +40,24 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <>
       <nav className="mobile-bottom-nav" aria-label="Navegación Móvil Principal">
-        {/* Paciente / Público Navigation */}
-        {(userRole === 'patient' || userRole === 'public') && (
-          <div className="mobile-nav-grid">
+        {/* Público (sin sesión) Navigation */}
+        {userRole === 'public' && (
+          <div className="mobile-nav-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'home' || activeView === 'landing' ? 'active' : ''}`}
-              onClick={() => handleTabClick('home')}
+              className={`mobile-nav-item ${activeView === 'landing' ? 'active' : ''}`}
+              onClick={() => handleTabClick('landing')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="home" size={20} /></span>
               <span className="mobile-nav-label">Inicio</span>
             </button>
 
-            <button
-              type="button"
-              className={`mobile-nav-item ${activeView === 'appointments' || activeView === 'patient_dashboard' ? 'active' : ''}`}
-              onClick={() => handleTabClick('patient_dashboard')}
-            >
-              <span className="mobile-nav-icon"><MaterialIcon name="calendar_today" size={20} /></span>
-              <span className="mobile-nav-label">Mis Citas</span>
-            </button>
-
-            {/* Central Floating Action Button */}
             <div className="mobile-nav-center-wrap">
               <button
                 type="button"
                 className="mobile-nav-center-btn"
                 onClick={handleCenterAction}
+                aria-label="Agendar nueva cita médica"
                 title="Agendar nueva cita médica"
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -77,8 +68,45 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'prescriptions' || activeView === 'recetas' ? 'active' : ''}`}
-              onClick={() => handleTabClick('prescriptions')}
+              className={`mobile-nav-item ${activeView === 'login' ? 'active' : ''}`}
+              onClick={() => handleTabClick('login')}
+            >
+              <span className="mobile-nav-icon"><MaterialIcon name="login" size={20} /></span>
+              <span className="mobile-nav-label">Acceder</span>
+            </button>
+          </div>
+        )}
+
+        {/* Paciente (autenticado) Navigation */}
+        {userRole === 'patient' && (
+          <div className="mobile-nav-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <button
+              type="button"
+              className={`mobile-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              onClick={() => handleTabClick('dashboard')}
+            >
+              <span className="mobile-nav-icon"><MaterialIcon name="favorite" size={20} /></span>
+              <span className="mobile-nav-label">Mi Portal</span>
+            </button>
+
+            <div className="mobile-nav-center-wrap">
+              <button
+                type="button"
+                className="mobile-nav-center-btn"
+                onClick={handleCenterAction}
+                aria-label="Agendar nueva cita médica"
+                title="Agendar nueva cita médica"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <MaterialIcon name="add" size={24} />
+              </button>
+              <span className="mobile-nav-center-label">Agendar</span>
+            </div>
+
+            <button
+              type="button"
+              className={`mobile-nav-item ${activeView === 'patient-portal' ? 'active' : ''}`}
+              onClick={() => handleTabClick('patient-portal')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="medication" size={20} /></span>
               <span className="mobile-nav-label">Recetas</span>
@@ -86,42 +114,42 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'profile' || activeView === 'login' ? 'active' : ''}`}
-              onClick={() => handleTabClick('login')}
+              className={`mobile-nav-item ${activeView === 'landing' ? 'active' : ''}`}
+              onClick={() => handleTabClick('landing')}
             >
-              <span className="mobile-nav-icon"><MaterialIcon name="person" size={20} /></span>
-              <span className="mobile-nav-label">Perfil</span>
+              <span className="mobile-nav-icon"><MaterialIcon name="home" size={20} /></span>
+              <span className="mobile-nav-label">Web</span>
             </button>
           </div>
         )}
 
-        {/* Recepcionista Navigation */}
+        {/* Recepcionista Navigation (estricto RBAC: sin Inventario) */}
         {userRole === 'receptionist' && (
-          <div className="mobile-nav-grid">
+          <div className="mobile-nav-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'reception_dashboard' ? 'active' : ''}`}
-              onClick={() => handleTabClick('reception_dashboard')}
+              className={`mobile-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              onClick={() => handleTabClick('dashboard')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="hourglass_empty" size={20} /></span>
-              <span className="mobile-nav-label">Espera</span>
+              <span className="mobile-nav-label">Admisión</span>
             </button>
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'reception_booking' ? 'active' : ''}`}
-              onClick={() => handleTabClick('reception_booking')}
+              className={`mobile-nav-item ${activeView === 'reception-booking' ? 'active' : ''}`}
+              onClick={() => handleTabClick('reception-booking')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="bolt" size={20} /></span>
               <span className="mobile-nav-label">Citas</span>
             </button>
 
-            {/* Central Camera DNI/QR Scanner Button */}
             <div className="mobile-nav-center-wrap">
               <button
                 type="button"
                 className="mobile-nav-center-btn scanner-highlight"
                 onClick={() => setScannerOpen(true)}
+                aria-label="Escanear DNI o QR de paciente"
                 title="Escanear DNI o QR de paciente"
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -132,51 +160,42 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'cash_register' ? 'active' : ''}`}
-              onClick={() => handleTabClick('cash_register')}
+              className={`mobile-nav-item ${activeView === 'cash-register' ? 'active' : ''}`}
+              onClick={() => handleTabClick('cash-register')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="payments" size={20} /></span>
               <span className="mobile-nav-label">Caja</span>
-            </button>
-
-            <button
-              type="button"
-              className={`mobile-nav-item ${activeView === 'inventory' ? 'active' : ''}`}
-              onClick={() => handleTabClick('inventory')}
-            >
-              <span className="mobile-nav-icon"><MaterialIcon name="inventory_2" size={20} /></span>
-              <span className="mobile-nav-label">Stock</span>
             </button>
           </div>
         )}
 
         {/* Médico / Doctor Navigation */}
         {userRole === 'doctor' && (
-          <div className="mobile-nav-grid">
+          <div className="mobile-nav-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'doctor_dashboard' ? 'active' : ''}`}
-              onClick={() => handleTabClick('doctor_dashboard')}
+              className={`mobile-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              onClick={() => handleTabClick('dashboard')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="assignment" size={20} /></span>
-              <span className="mobile-nav-label">Pacientes</span>
+              <span className="mobile-nav-label">Mi Cola</span>
             </button>
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'clinical_consultation' ? 'active' : ''}`}
-              onClick={() => handleTabClick('clinical_consultation')}
+              className={`mobile-nav-item ${activeView === 'clinical-consultation' ? 'active' : ''}`}
+              onClick={() => handleTabClick('clinical-consultation')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="medical_services" size={20} /></span>
               <span className="mobile-nav-label">Ficha EVA</span>
             </button>
 
-            {/* Central Voice Dictation Button */}
             <div className="mobile-nav-center-wrap">
               <button
                 type="button"
                 className="mobile-nav-center-btn voice-highlight"
-                onClick={() => handleTabClick('clinical_consultation')}
+                onClick={() => handleTabClick('clinical-consultation')}
+                aria-label="Dictado Clínico IA con la voz"
                 title="Dictado Clínico IA con la voz"
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -187,31 +206,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'doctor-schedule' || activeView === 'doctor_schedule' ? 'active' : ''}`}
-              onClick={() => handleTabClick('doctor_schedule')}
+              className={`mobile-nav-item ${activeView === 'doctor-schedule' ? 'active' : ''}`}
+              onClick={() => handleTabClick('doctor-schedule')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="calendar_today" size={20} /></span>
-              <span className="mobile-nav-label">Mi Turno</span>
-            </button>
-
-            <button
-              type="button"
-              className={`mobile-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
-              onClick={() => handleTabClick('doctor_dashboard')}
-            >
-              <span className="mobile-nav-icon"><MaterialIcon name="today" size={20} /></span>
-              <span className="mobile-nav-label">Cola Hoy</span>
+              <span className="mobile-nav-label">Mi Agenda</span>
             </button>
           </div>
         )}
 
-        {/* Administrador Navigation */}
-        {(userRole === 'admin' || userRole === 'superadmin') && (
+        {/* Administrador de Clínica Navigation */}
+        {userRole === 'admin' && (
           <div className="mobile-nav-grid">
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'clinic_admin' || activeView === 'superadmin_dashboard' ? 'active' : ''}`}
-              onClick={() => handleTabClick('clinic_admin')}
+              className={`mobile-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              onClick={() => handleTabClick('dashboard')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="domain" size={20} /></span>
               <span className="mobile-nav-label">Clínica</span>
@@ -219,25 +229,25 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'cash_register' ? 'active' : ''}`}
-              onClick={() => handleTabClick('cash_register')}
+              className={`mobile-nav-item ${activeView === 'cash-register' ? 'active' : ''}`}
+              onClick={() => handleTabClick('cash-register')}
             >
               <span className="mobile-nav-icon"><MaterialIcon name="payments" size={20} /></span>
-              <span className="mobile-nav-label">Finanzas</span>
+              <span className="mobile-nav-label">Caja</span>
             </button>
 
-            {/* Central Fast Booking Action Button */}
             <div className="mobile-nav-center-wrap">
               <button
                 type="button"
                 className="mobile-nav-center-btn"
                 onClick={handleCenterAction}
-                title="Agendar Cita Rápida"
+                aria-label="Agenda y Citas del Día"
+                title="Agenda y Citas del Día"
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <MaterialIcon name="add" size={24} />
               </button>
-              <span className="mobile-nav-center-label">Nueva</span>
+              <span className="mobile-nav-center-label">Agenda</span>
             </div>
 
             <button
@@ -251,11 +261,52 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
             <button
               type="button"
-              className={`mobile-nav-item ${activeView === 'telegram_admin' ? 'active' : ''}`}
-              onClick={() => handleTabClick('telegram_admin')}
+              className={`mobile-nav-item ${activeView === 'communications' ? 'active' : ''}`}
+              onClick={() => handleTabClick('communications')}
             >
-              <span className="mobile-nav-icon"><MaterialIcon name="smart_toy" size={20} /></span>
-              <span className="mobile-nav-label">Bot</span>
+              <span className="mobile-nav-icon"><MaterialIcon name="mail" size={20} /></span>
+              <span className="mobile-nav-label">Emails</span>
+            </button>
+          </div>
+        )}
+
+        {/* Super Admin Navigation (estricto RBAC) */}
+        {userRole === 'superadmin' && (
+          <div className="mobile-nav-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <button
+              type="button"
+              className={`mobile-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              onClick={() => handleTabClick('dashboard')}
+            >
+              <span className="mobile-nav-icon"><MaterialIcon name="public" size={20} /></span>
+              <span className="mobile-nav-label">Sedes</span>
+            </button>
+
+            <button
+              type="button"
+              className={`mobile-nav-item ${activeView === 'superadmin-users' ? 'active' : ''}`}
+              onClick={() => handleTabClick('superadmin-users')}
+            >
+              <span className="mobile-nav-icon"><MaterialIcon name="manage_accounts" size={20} /></span>
+              <span className="mobile-nav-label">Admins</span>
+            </button>
+
+            <button
+              type="button"
+              className={`mobile-nav-item ${activeView === 'superadmin-finance' ? 'active' : ''}`}
+              onClick={() => handleTabClick('superadmin-finance')}
+            >
+              <span className="mobile-nav-icon"><MaterialIcon name="payments" size={20} /></span>
+              <span className="mobile-nav-label">Finanzas</span>
+            </button>
+
+            <button
+              type="button"
+              className={`mobile-nav-item ${activeView === 'superadmin-audit' ? 'active' : ''}`}
+              onClick={() => handleTabClick('superadmin-audit')}
+            >
+              <span className="mobile-nav-icon"><MaterialIcon name="verified_user" size={20} /></span>
+              <span className="mobile-nav-label">Auditoría</span>
             </button>
           </div>
         )}

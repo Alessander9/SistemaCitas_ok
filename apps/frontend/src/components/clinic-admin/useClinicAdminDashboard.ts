@@ -8,72 +8,9 @@ import {
   ProfessionalStatusItem,
 } from './types';
 
-const INITIAL_FALLBACK_TEAM: ProfessionalStatusItem[] = [
-  {
-    id: 'prof-1',
-    name: 'Dra. María González',
-    initials: 'MG',
-    specialty: 'Fisioterapia y Rehabilitación',
-    room: 'Cons. 101',
-    liveStatus: 'in_consultation',
-    bookedSlots: 7,
-    totalSlots: 8,
-    revenueToday: 640,
-  },
-  {
-    id: 'prof-2',
-    name: 'Dr. Carlos Mendoza',
-    initials: 'CM',
-    specialty: 'Traumatología',
-    room: 'Cons. 102',
-    liveStatus: 'waiting_patient',
-    bookedSlots: 5,
-    totalSlots: 6,
-    revenueToday: 500,
-  },
-  {
-    id: 'prof-3',
-    name: 'Lic. Andrés Paredes',
-    initials: 'AP',
-    specialty: 'Terapia Física',
-    room: 'Cons. 103',
-    liveStatus: 'available',
-    bookedSlots: 4,
-    totalSlots: 6,
-    revenueToday: 280,
-  },
-];
+const INITIAL_FALLBACK_TEAM: ProfessionalStatusItem[] = [];
 
-const INITIAL_FALLBACK_APPOINTMENTS: ClinicAppointmentItem[] = [
-  {
-    id: 'apt-1',
-    time: '09:00 AM',
-    patient: 'Carlos Benítez Vega',
-    dni: '72109845',
-    doctor: 'Dra. María González',
-    specialty: 'Fisioterapia y Rehabilitación',
-    service: 'Rehabilitación Deportiva (3/5)',
-    room: 'Cons. 101',
-    status: 'in_consultation',
-    priceAmount: 100,
-    priceLabel: 'S/ 100.00',
-    paid: true,
-  },
-  {
-    id: 'apt-2',
-    time: '09:45 AM',
-    patient: 'Rosa Morales Silva',
-    dni: '09843211',
-    doctor: 'Dr. Carlos Mendoza',
-    specialty: 'Traumatología',
-    service: 'Evaluación Inicial',
-    room: 'Cons. 102',
-    status: 'waiting',
-    priceAmount: 150,
-    priceLabel: 'S/ 150.00',
-    paid: true,
-  },
-];
+const INITIAL_FALLBACK_APPOINTMENTS: ClinicAppointmentItem[] = [];
 
 export function formatPen(amount: number): string {
   return `S/ ${amount.toLocaleString('es-PE', {

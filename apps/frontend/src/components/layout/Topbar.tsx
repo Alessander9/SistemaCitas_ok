@@ -47,8 +47,10 @@ export const Topbar: React.FC<TopbarProps> = ({
   const quickSearchItems = useMemo(() => {
     const commonByRole: Record<string, Array<{ label: string; sub: string; view: string; icon: string }>> = {
       SUPER_ADMIN: [
-        { label: 'Panel Multi-Tenant', sub: 'Red global de sedes', view: 'dashboard', icon: 'public' },
-        { label: 'Caja & Liquidación', sub: 'Finanzas de red', view: 'cash-register', icon: 'payments' },
+        { label: 'Resumen & Sedes', sub: 'Red global de sedes', view: 'dashboard', icon: 'public' },
+        { label: 'Administradores', sub: 'Accesos y usuarios por sede', view: 'superadmin-users', icon: 'manage_accounts' },
+        { label: 'Finanzas de la Red', sub: 'Ingresos y liquidación global', view: 'superadmin-finance', icon: 'payments' },
+        { label: 'Auditoría & Salud', sub: 'Bitácora y estado de servicios', view: 'superadmin-audit', icon: 'verified_user' },
       ],
       ADMIN_CLINIC: [
         { label: 'Dashboard Operativo', sub: 'KPIs, ocupación y alertas', view: 'dashboard', icon: 'monitoring' },
@@ -56,9 +58,11 @@ export const Topbar: React.FC<TopbarProps> = ({
         { label: 'Caja Chica & Arqueo', sub: 'Ingresos, egresos y cierre', view: 'cash-register', icon: 'payments' },
         { label: 'Kardex de Inventario', sub: 'Stock crítico e insumos', view: 'inventory', icon: 'inventory_2' },
         { label: 'Emails & Recordatorios', sub: 'Plantillas y envíos', view: 'communications', icon: 'mail' },
+        { label: 'Bot de Telegram Staff', sub: 'Vinculación y alertas push', view: 'telegram-bot', icon: 'smart_toy' },
+        { label: 'Conocimiento Médico IA', sub: 'Protocolos, vademécum y macros', view: 'clinical-knowledge', icon: 'stethoscope' },
       ],
       PROFESIONAL: [
-        { label: 'Mi Cola de Consulta', sub: 'Carlos Benítez, Rosa Morales, Jorge Ramírez', view: 'dashboard', icon: 'stethoscope' },
+        { label: 'Mi Cola de Consulta', sub: 'Pacientes agendados para hoy', view: 'dashboard', icon: 'stethoscope' },
         { label: 'Ficha EVA & Diagnósticos', sub: 'Atención clínica y receta digital', view: 'clinical-consultation', icon: 'description' },
         { label: 'Mi Agenda Semanal', sub: 'Turnos y bloqueos semanales', view: 'doctor-schedule', icon: 'calendar_month' },
       ],
@@ -118,6 +122,12 @@ export const Topbar: React.FC<TopbarProps> = ({
     switch (currentView) {
       case 'dashboard':
         return 'Panel de Control Principal';
+      case 'superadmin-users':
+        return 'Administradores & Accesos por Sede';
+      case 'superadmin-finance':
+        return 'Finanzas de la Red Multi-Tenant';
+      case 'superadmin-audit':
+        return 'Auditoría & Salud de Plataforma';
       case 'doctor-schedule':
         return 'Mi Agenda Semanal & Turnos Médicos';
       case 'reception-booking':
@@ -134,8 +144,10 @@ export const Topbar: React.FC<TopbarProps> = ({
         return 'Emails Transaccionales & Recordatorios';
       case 'telegram-bot':
         return 'Integración Telegram Staff';
+      case 'clinical-knowledge':
+        return 'Conocimiento Médico IA & Protocolos';
       case 'patient-portal':
-        return 'Portal de Paciente';
+        return 'Mis Recetas & Pagos';
       default:
         return 'Dashboard';
     }

@@ -3,9 +3,13 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  Logger,
+  Optional,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { DatabaseService } from '../../database/database.service';
+import { EmailsService } from '../emails/emails.service';
+import { DEFAULT_EMAIL_TEMPLATES } from '../emails/templates/default-email-templates';
 import { CreateAdminClinicDto } from './dto/create-clinic.dto';
 import { CreateClinicUserDto } from './dto/create-clinic-user.dto';
 
@@ -137,7 +141,12 @@ function formatPen(amount: number): string {
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly db: DatabaseService) {}
+  private readonly logger = new Logger(AdminService.name);
+
+  constructor(
+    private readonly db: DatabaseService,
+    @Optional() private readonly emailsService?: EmailsService,
+  ) {}
 
   async getOverview(): Promise<AdminOverviewResponse> {
     const start = Date.now();
@@ -403,6 +412,80 @@ export class AdminService {
         }
       }
 
+      // Onboarding automático SaaS: sembrar plantillas de correo, protocolos clínicos y catálogo/horarios base
+      for (const tpl of DEFAULT_EMAIL_TEMPLATES) {
+        await client.query(
+          `INSERT INTO email_templates (clinic_id, name, subject, html_body, variables, is_active)
+           VALUES ($1, $2, $3, $4, $5::jsonb, true)
+           ON CONFLICT DO NOTHING`,
+          [newClinicId, tpl.name, tpl.subject, tpl.htmlBody, JSON.stringify(tpl.variables)],
+        );
+      }
+
+      const defaultProtocols = [
+        {
+          pathology: 'Lumbalgia Mecánica',
+          phase: 'Aguda',
+          specialty: 'Fisioterapia y Rehabilitación',
+          techniques: ['Termoterapia superficial', 'TENS analgésico', 'Terapia manual suave'],
+          exercises: 'Estiramiento gato-camello y basculación pélvica 2 veces al día (10 repeticiones).',
+          sessions: 6,
+        },
+        {
+          pathology: 'Cervicalgia Postural',
+          phase: 'Subaguda',
+          specialty: 'Fisioterapia y Rehabilitación',
+          techniques: ['Liberación miofascial', 'Punción seca de trapecio', 'Movilización cervical'],
+          exercises: 'Retracción cervical (chin-tuck) y estiramiento de trapecio superior 3 veces al día.',
+          sessions: 5,
+        },
+      ];
+      for (const p of defaultProtocols) {
+        await client.query(
+          `INSERT INTO clinical_protocols (clinic_id, pathology, phase, specialty, recommended_techniques, home_exercises, duration_sessions, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
+          [newClinicId, p.pathology, p.phase, p.specialty, p.techniques, p.exercises, p.sessions],
+        );
+      }
+
+      const specRes = await client.query<{ id: string }>(
+        `INSERT INTO specialties (clinic_id, name, description, icon, is_active, sort_order)
+         VALUES ($1, 'Fisioterapia y Rehabilitación', 'Evaluación y tratamiento integral', 'stethoscope', true, 1)
+         RETURNING id`,
+        [newClinicId],
+      );
+      if (specRes.rows.length > 0) {
+        await client.query(
+          `INSERT INTO services (clinic_id, specialty_id, name, description, duration_minutes, price, currency, is_active)
+           VALUES ($1, $2, 'Evaluación y Consulta Inicial', 'Evaluación clínica completa y plan terapéutico', 45, 100.00, 'PEN', true)`,
+          [newClinicId, specRes.rows[0].id],
+        );
+      }
+
+      const profFirstName = dto.initialAdmin?.firstName?.trim() || 'Especialista';
+      const profLastName = dto.initialAdmin?.lastName?.trim() || 'Principal';
+      const profRes = await client.query<{ id: string }>(
+        `INSERT INTO professionals (clinic_id, first_name, last_name, email, bio, is_active)
+         VALUES ($1, $2, $3, $4, 'Especialista en Fisioterapia y Rehabilitación', true)
+         RETURNING id`,
+        [newClinicId, profFirstName, profLastName, dto.initialAdmin?.email?.trim().toLowerCase() || dto.email || null],
+      );
+      if (profRes.rows.length > 0) {
+        const standardDays = [1, 2, 3, 4, 5]; // Lunes a Viernes 08:00 - 18:00
+        for (const day of standardDays) {
+          await client.query(
+            `INSERT INTO professional_schedules (professional_id, day_of_week, start_time, end_time, is_active)
+             VALUES ($1, $2, '08:00', '18:00', true)`,
+            [profRes.rows[0].id, day],
+          );
+        }
+        await client.query(
+          `INSERT INTO professional_schedules (professional_id, day_of_week, start_time, end_time, is_active)
+           VALUES ($1, 6, '09:00', '13:00', true)`,
+          [profRes.rows[0].id],
+        );
+      }
+
       return newClinicId;
     });
 
@@ -410,7 +493,26 @@ export class AdminService {
       name: dto.name.trim(),
       slug: formattedSlug,
       hasInitialAdmin: !!dto.initialAdmin,
+      onboardingSeeded: true,
     });
+
+    // Enviar credenciales y correo de bienvenida vía Brevo/Resend
+    const welcomeEmail = dto.initialAdmin?.email?.trim().toLowerCase() || dto.email?.trim().toLowerCase();
+    if (this.emailsService && welcomeEmail) {
+      this.emailsService
+        .sendClinicOnboardingEmail(createdId, {
+          clinicName: dto.name.trim(),
+          clinicSlug: formattedSlug,
+          adminEmail: welcomeEmail,
+          adminName: dto.initialAdmin
+            ? `${dto.initialAdmin.firstName} ${dto.initialAdmin.lastName}`.trim()
+            : dto.name.trim(),
+          tempPassword: dto.initialAdmin?.password,
+        })
+        .catch((err) => {
+          this.logger.warn(`[AdminService] No se pudo enviar correo de onboarding a ${welcomeEmail}: ${(err as Error).message}`);
+        });
+    }
 
     const list = await this.listClinics();
     return list.find((c) => c.id === createdId)!;
@@ -530,14 +632,17 @@ export class AdminService {
     id: string,
     isActive: boolean,
     actorId?: string,
+    reason?: string,
   ): Promise<AdminClinicResponse> {
-    const { rowCount } = await this.db.query(
-      'UPDATE clinics SET is_active = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL',
+    const { rows } = await this.db.query<{ name: string; email: string | null }>(
+      'UPDATE clinics SET is_active = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL RETURNING name, email',
       [isActive, id],
     );
-    if (!rowCount) {
+    if (rows.length === 0) {
       throw new NotFoundException(`Clínica con ID "${id}" no encontrada`);
     }
+
+    const clinic = rows[0];
 
     await this.recordAudit(
       id,
@@ -545,8 +650,37 @@ export class AdminService {
       isActive ? 'CLINIC_ACTIVATED' : 'CLINIC_SUSPENDED',
       'clinic',
       id,
-      { isActive },
+      { isActive, reason: reason || null },
     );
+
+    // Notificar automáticamente al director médico / correo de la clínica
+    if (this.emailsService) {
+      let recipientEmail = clinic.email;
+      if (!recipientEmail) {
+        const adminRes = await this.db.query<{ email: string }>(
+          `SELECT u.email FROM users u
+           JOIN user_roles ur ON ur.user_id = u.id
+           JOIN roles r ON r.id = ur.role_id
+           WHERE u.clinic_id = $1 AND r.name = 'ADMIN_CLINIC' AND u.deleted_at IS NULL
+           LIMIT 1`,
+          [id],
+        );
+        recipientEmail = adminRes.rows[0]?.email || null;
+      }
+
+      if (recipientEmail) {
+        this.emailsService
+          .sendClinicStatusEmail(id, {
+            clinicName: clinic.name,
+            recipientEmail,
+            isActive,
+            reason,
+          })
+          .catch((err) => {
+            this.logger.warn(`[AdminService] Error notificando cambio de estado a ${recipientEmail}: ${(err as Error).message}`);
+          });
+      }
+    }
 
     const list = await this.listClinics();
     return list.find((c) => c.id === id)!;

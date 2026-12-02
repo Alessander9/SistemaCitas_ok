@@ -16,6 +16,7 @@ export interface MonthCalendarProps {
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onToday: () => void;
+  disablePrevMonth?: boolean;
 }
 
 /** Monthly availability calendar (Monday first, Sunday included as closed day). */
@@ -26,12 +27,19 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   onPrevMonth,
   onNextMonth,
   onToday,
+  disablePrevMonth = false,
 }) => (
   <section className="apx-month" aria-label="Calendario de disponibilidad">
     <h3 className="apx-month__heading">Selecciona una fecha</h3>
 
     <div className="apx-month__bar">
-      <button type="button" className="apx-iconbtn" onClick={onPrevMonth} aria-label="Mes anterior">
+      <button
+        type="button"
+        className="apx-iconbtn"
+        onClick={onPrevMonth}
+        disabled={disablePrevMonth}
+        aria-label="Mes anterior"
+      >
         <IconChevronLeft size={16} />
       </button>
 
@@ -78,15 +86,17 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
             disabled={disabled}
             aria-pressed={day.isSelected}
             aria-label={
-              day.availableCount > 0
+              !day.isPast && day.availableCount > 0
                 ? `${formatLongDate(day.date)}, ${day.availableCount} horarios disponibles`
                 : `${formatLongDate(day.date)}, sin disponibilidad`
             }
-            onClick={() => onSelectDate(day.date)}
+            onClick={() => {
+              if (!disabled) onSelectDate(day.date);
+            }}
           >
             <span className="apx-day__number">{day.dayNumber}</span>
             {day.isToday && <span className="apx-day__today">Hoy</span>}
-            {day.availableCount > 0 && !day.isSelected && (
+            {day.availableCount > 0 && !day.isPast && !day.isSelected && (
               <span className="apx-day__dot" aria-hidden="true" />
             )}
           </button>

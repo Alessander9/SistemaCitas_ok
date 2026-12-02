@@ -48,9 +48,9 @@ export class AiKnowledgeService {
       price: string | number;
       currency: string;
     }>(
-      `SELECT s.id, s.specialty_id, sp.name AS specialty_name, s.name, s.duration_minutes, s.price, s.currency
+      `SELECT s.id, s.specialty_id, COALESCE(sp.name, 'General') AS specialty_name, s.name, s.duration_minutes, s.price, s.currency
        FROM services s
-       JOIN specialties sp ON sp.id = s.specialty_id
+       LEFT JOIN specialties sp ON sp.id = s.specialty_id
        WHERE ${svcCondition} s.deleted_at IS NULL
        ORDER BY s.name ASC`,
       svcParams,

@@ -157,21 +157,99 @@ export class PatientsService {
     clinicId: string,
     documentType: string,
     documentNumber: string,
-  ): Promise<{ patient: { firstName: string; lastName: string; phone?: string; email?: string } }> {
+  ): Promise<{
+    patient: {
+      firstName: string;
+      lastName: string;
+      phone?: string;
+      email?: string;
+      isReturningPatient?: boolean;
+      lastAppointment?: {
+        appointmentDate: string;
+        professionalId: string;
+        professionalName: string;
+        serviceId: string;
+        serviceName: string;
+        specialtyId?: string;
+        specialtyName?: string;
+      };
+    };
+  }> {
     const cleanDoc = (documentNumber || '').trim();
     if (!cleanDoc) {
       throw new NotFoundException('Número de documento inválido.');
     }
 
-    // Nivel 1: Caché en Base de Datos local (0 consultas a API externa)
+    // Nivel 1: Caché en Base de Datos local (0 consultas a API externa) + última cita para autocompletar especialista
     const local = await this.findByNationalId(clinicId, cleanDoc);
     if (local) {
+      let lastAppointment: {
+        appointmentDate: string;
+        professionalId: string;
+        professionalName: string;
+        serviceId: string;
+        serviceName: string;
+        specialtyId?: string;
+        specialtyName?: string;
+      } | undefined;
+
+      try {
+        const { rows: lastRows } = await this.db.query<{
+          appointment_date: string | Date;
+          professional_id: string;
+          professional_name: string;
+          service_id: string;
+          service_name: string;
+          specialty_id: string | null;
+          specialty_name: string | null;
+        }>(
+          `SELECT
+             a.appointment_date,
+             a.professional_id,
+             pr.first_name || ' ' || pr.last_name AS professional_name,
+             a.service_id,
+             s.name AS service_name,
+             s.specialty_id,
+             sp.name AS specialty_name
+           FROM appointments a
+           JOIN professionals pr ON pr.id = a.professional_id
+           JOIN services s ON s.id = a.service_id
+           LEFT JOIN specialties sp ON sp.id = s.specialty_id
+           WHERE a.clinic_id = $1 AND a.patient_id = $2 AND a.deleted_at IS NULL
+           ORDER BY a.appointment_date DESC, a.start_time DESC
+           LIMIT 1`,
+          [clinicId, local.id],
+        );
+
+        if (lastRows.length > 0) {
+          const lr = lastRows[0];
+          const formattedDate =
+            lr.appointment_date instanceof Date
+              ? `${lr.appointment_date.getFullYear()}-${String(lr.appointment_date.getMonth() + 1).padStart(2, '0')}-${String(lr.appointment_date.getDate()).padStart(2, '0')}`
+              : String(lr.appointment_date).split('T')[0];
+
+          lastAppointment = {
+            appointmentDate: formattedDate,
+            professionalId: lr.professional_id,
+            professionalName: lr.professional_name.trim(),
+            serviceId: lr.service_id,
+            serviceName: lr.service_name,
+            specialtyId: lr.specialty_id || undefined,
+            specialtyName: lr.specialty_name || undefined,
+          };
+        }
+      } catch {
+        // Si falla la consulta auxiliar, continuar retornando los datos básicos del paciente
+      }
+
       return {
         patient: {
           firstName: local.firstName,
           lastName: local.lastName,
           phone: local.phone,
           email: local.email,
+          isReturningPatient: true,
+          lastAppointment,
         },
       };
     }

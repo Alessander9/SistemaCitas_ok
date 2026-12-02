@@ -23,7 +23,7 @@ const clickFirstAvailableSlot = async () => {
 /** Walks Step 1 and Step 2. */
 const completeStepOneAndTwo = async () => {
   // Step 1: Specialty + Service
-  fireEvent.click(screen.getByText('Fisioterapia y Rehabilitación'));
+  fireEvent.click(await screen.findByText('Fisioterapia y Rehabilitación'));
   await waitFor(() => expect(screen.getByText('Evaluación y Diagnóstico Físico Inicial')).toBeInTheDocument());
   fireEvent.click(screen.getByText('Evaluación y Diagnóstico Físico Inicial'));
   fireEvent.click(screen.getByRole('button', { name: /Continuar al horario/i }));
@@ -72,7 +72,7 @@ describe('BookingWizard (Streamlined 5-Step Booking Flow)', { timeout: 15000 }, 
     render(<BookingWizard onBackToHome={onBackToHome} />);
 
     // Step 1: Select Specialty and Service
-    fireEvent.click(screen.getByText('Fisioterapia y Rehabilitación'));
+    fireEvent.click(await screen.findByText('Fisioterapia y Rehabilitación'));
     await waitFor(() => expect(screen.getByText('Evaluación y Diagnóstico Físico Inicial')).toBeInTheDocument());
     fireEvent.click(screen.getByText('Evaluación y Diagnóstico Físico Inicial'));
 

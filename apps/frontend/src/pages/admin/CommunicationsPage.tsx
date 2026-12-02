@@ -13,7 +13,11 @@ import {
 
 type CommsTab = 'templates' | 'reminders' | 'logs';
 
-export function CommunicationsPage() {
+interface CommunicationsPageProps {
+  onBack?: () => void;
+}
+
+export function CommunicationsPage({ onBack }: CommunicationsPageProps = {}) {
   const [activeTab, setActiveTab] = useState<CommsTab>('templates');
   const [templates, setTemplates] = useState<EmailTemplateItem[]>(INITIAL_EMAIL_TEMPLATES);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(INITIAL_EMAIL_TEMPLATES[0].id);
@@ -125,10 +129,34 @@ export function CommunicationsPage() {
           <span className="cm-kicker">Notificaciones automáticas a pacientes · Servicio activo</span>
           <h1 className="cm-title">Comunicaciones & Correos</h1>
         </div>
-        <span className="cm-service-pill">
-          <span className="cm-dot-live" />
-          Envíos activos · 98.4% entrega
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '10px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#334155',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <MaterialIcon name="arrow_back" size={15} />
+              <span>Volver al Dashboard</span>
+            </button>
+          )}
+          <span className="cm-service-pill">
+            <span className="cm-dot-live" />
+            Envíos activos · 98.4% entrega
+          </span>
+        </div>
       </header>
 
       {/* 4 KPIs claros para Dirección */}

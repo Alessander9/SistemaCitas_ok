@@ -35,24 +35,9 @@ export function isCashIncome(type: CashMovementType): boolean {
   return type === 'sale' || type === 'adjustment';
 }
 
-const INITIAL_REGISTER: CashRegisterSession = {
-  id: 'reg-1',
-  name: 'Turno Mañana',
-  status: 'open',
-  openingAmount: 200,
-  sessionDate: '2026-09-02',
-  openedByName: 'Ana López',
-};
-
-const INITIAL_MOVEMENTS: CashMovement[] = [
-  { id: '1', type: 'sale', amount: 120, description: 'Pago consulta Dr. Torres', createdAt: '2026-09-02T09:15:00Z' },
-  { id: '2', type: 'purchase', amount: 45, description: 'Compra insumos / gasas', createdAt: '2026-09-02T10:30:00Z' },
-  { id: '3', type: 'sale', amount: 85, description: 'Pago sesión fisioterapia', createdAt: '2026-09-02T11:00:00Z' },
-];
-
 export function useCashRegister() {
-  const [register, setRegister] = useState<CashRegisterSession | null>(INITIAL_REGISTER);
-  const [movements, setMovements] = useState<CashMovement[]>(INITIAL_MOVEMENTS);
+  const [register, setRegister] = useState<CashRegisterSession | null>(null);
+  const [movements, setMovements] = useState<CashMovement[]>([]);
   const [filter, setFilter] = useState<CashFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState<boolean>(true);

@@ -55,10 +55,10 @@ export const MobileCameraScannerModal: React.FC<MobileCameraScannerModalProps> =
         }
         setCameraActive(true);
       } else {
-        setCameraError('Cámara no soportada en este navegador. Usando modo de simulación inteligente.');
+        setCameraError('Cámara no soportada en este navegador. Ingresa el número de DNI manualmente.');
       }
     } catch {
-      setCameraError('Permiso de cámara no concedido. Puedes usar la simulación táctil rápida.');
+      setCameraError('Permiso de cámara no concedido. Ingresa el número de DNI manualmente.');
       setCameraActive(false);
     }
   };
@@ -71,38 +71,19 @@ export const MobileCameraScannerModal: React.FC<MobileCameraScannerModalProps> =
     setCameraActive(false);
   };
 
-  const triggerMockScan = (preset: 'dni_maria' | 'qr_carlos' | 'dni_jorge') => {
+  const [manualDni, setManualDni] = useState('');
+
+  const submitManualDni = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = manualDni.trim();
+    if (!clean) return;
     soundEffects.playCashRegister();
     setScanning(false);
-
-    let data: ScannedPatientData;
-    if (preset === 'dni_maria') {
-      data = {
-        dni: '45892110',
-        name: 'María Santos López',
-        appointmentCode: 'CITA-2026-081',
-        service: 'Terapia Manual Ortopédica',
-      };
-    } else if (preset === 'qr_carlos') {
-      data = {
-        dni: '72109845',
-        name: 'Carlos Benítez Vega',
-        appointmentCode: 'CITA-2026-104',
-        service: 'Rehabilitación Deportiva',
-      };
-    } else {
-      data = {
-        dni: '41209384',
-        name: 'Jorge Ramírez Castro',
-        appointmentCode: 'CITA-2026-192',
-        service: 'Descarga Muscular Completa',
-      };
-    }
-
     setTimeout(() => {
-      onScanSuccess(data);
+      onScanSuccess({ dni: clean, name: '' });
+      setManualDni('');
       onClose();
-    }, 600);
+    }, 250);
   };
 
   if (!isOpen) return null;
@@ -166,41 +147,28 @@ export const MobileCameraScannerModal: React.FC<MobileCameraScannerModalProps> =
           </div>
         </div>
 
-        {/* Quick Simulation / Demo Buttons for Instant Testing */}
-        <div className="p-4 bg-slate-900 border-t border-slate-800 space-y-3">
+        {/* Manual DNI fallback when camera is unavailable */}
+        <form onSubmit={submitManualDni} className="p-4 bg-slate-900 border-t border-slate-800 space-y-3">
           <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold text-center">
-            O toca para simular detección instantánea:
+            O ingresa el número de DNI / código manualmente:
           </p>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={manualDni}
+              onChange={(e) => setManualDni(e.target.value)}
+              placeholder="Ej. 73766954"
+              className="flex-1 py-2 px-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-sky-400"
+            />
             <button
-              type="button"
-              onClick={() => triggerMockScan('dni_maria')}
-              className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex flex-col items-center gap-1 active:scale-95 transition-all"
+              type="submit"
+              className="py-2 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors"
             >
-              <MaterialIcon name="badge" size={18} color="#38bdf8" />
-              <span className="truncate w-full text-center">DNI María</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => triggerMockScan('qr_carlos')}
-              className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex flex-col items-center gap-1 active:scale-95 transition-all"
-            >
-              <MaterialIcon name="qr_code_2" size={18} color="#4ade80" />
-              <span className="truncate w-full text-center">QR Carlos</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => triggerMockScan('dni_jorge')}
-              className="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex flex-col items-center gap-1 active:scale-95 transition-all"
-            >
-              <MaterialIcon name="badge" size={18} color="#a78bfa" />
-              <span className="truncate w-full text-center">DNI Jorge</span>
+              Buscar
             </button>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );

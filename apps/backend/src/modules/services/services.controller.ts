@@ -43,7 +43,7 @@ export class ServicesController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN_CLINIC, UserRole.RECEPCION)
+  @Roles(UserRole.ADMIN_CLINIC)
   @HttpCode(HttpStatus.CREATED)
   async create(
     @CurrentTenant() clinicId: string,
@@ -53,7 +53,7 @@ export class ServicesController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.ADMIN_CLINIC, UserRole.RECEPCION)
+  @Roles(UserRole.ADMIN_CLINIC)
   async update(
     @CurrentTenant() clinicId: string,
     @Param('id') id: string,

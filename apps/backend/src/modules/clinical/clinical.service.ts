@@ -697,6 +697,137 @@ export class ClinicalService {
 
     return Array.from(seriesMap.values());
   }
+
+  /**
+   * Precarga automática del último historial SOAP, EVA previo, mapa de dolor y tratamiento activo
+   * para acelerar la consulta de pacientes recurrentes.
+   */
+  async getPatientConsultationPreload(
+    clinicId: string,
+    patientId: string,
+  ): Promise<{
+    isReturning: boolean;
+    lastRecord: {
+      id: string;
+      chiefComplaint?: string;
+      diagnosis?: string;
+      treatmentPlan?: string;
+      painScale?: number;
+      notes?: string;
+      createdAt: string;
+    } | null;
+    previousEva: number | null;
+    previousPainPoints: PainPoint[];
+    activeTreatment: {
+      id: string;
+      name: string;
+      completedSessions: number;
+      totalSessions: number;
+    } | null;
+  }> {
+    const [recordsRes, painPoints, treatmentsRes] = await Promise.all([
+      this.db.query<{
+        id: string;
+        chief_complaint: string | null;
+        diagnosis: string | null;
+        treatment_plan: string | null;
+        pain_scale: number | null;
+        notes: string | null;
+        created_at: string;
+      }>(
+        `SELECT id, chief_complaint, diagnosis, treatment_plan, pain_scale, notes, created_at
+         FROM medical_records
+         WHERE clinic_id = $1 AND patient_id = $2 AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [clinicId, patientId],
+      ),
+      this.getPainMap(clinicId, patientId, {}),
+      this.db.query<{
+        id: string;
+        name: string;
+        completed_sessions: number;
+        total_sessions: number;
+      }>(
+        `SELECT id, name, completed_sessions, total_sessions
+         FROM treatments
+         WHERE clinic_id = $1 AND patient_id = $2 AND status = 'active' AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [clinicId, patientId],
+      ),
+    ]);
+
+    const lastRow = recordsRes.rows[0];
+    const lastRecord = lastRow
+      ? {
+          id: lastRow.id,
+          chiefComplaint: lastRow.chief_complaint ?? undefined,
+          diagnosis: lastRow.diagnosis ?? undefined,
+          treatmentPlan: lastRow.treatment_plan ?? undefined,
+          painScale: lastRow.pain_scale !== null ? Number(lastRow.pain_scale) : undefined,
+          notes: lastRow.notes ?? undefined,
+          createdAt: lastRow.created_at,
+        }
+      : null;
+
+    const latestPoints = painPoints.slice(0, 12);
+    const previousEva =
+      latestPoints.length > 0
+        ? Math.max(...latestPoints.map((p) => Number(p.eva)))
+        : (lastRecord?.painScale ?? null);
+
+    const activeRow = treatmentsRes.rows[0];
+    const activeTreatment = activeRow
+      ? {
+          id: activeRow.id,
+          name: activeRow.name,
+          completedSessions: Number(activeRow.completed_sessions || 0),
+          totalSessions: Number(activeRow.total_sessions || 0),
+        }
+      : null;
+
+    return {
+      isReturning: Boolean(lastRecord || latestPoints.length > 0 || activeTreatment),
+      lastRecord,
+      previousEva,
+      previousPainPoints: latestPoints,
+      activeTreatment,
+    };
+  }
+
+  /**
+   * Resuelve el kit estándar de insumos de Kardex asociado a un servicio clínico.
+   */
+  resolveServiceSupplyKit(serviceName?: string): Array<{ name: string; quantity: number }> {
+    const normalized = (serviceName || '').toLowerCase();
+    if (normalized.includes('punción') || normalized.includes('puncion')) {
+      return [
+        { name: 'Aguja', quantity: 4 },
+        { name: 'Alcohol', quantity: 1 },
+        { name: 'Guante', quantity: 2 },
+      ];
+    }
+    if (normalized.includes('electro') || normalized.includes('tens') || normalized.includes('ultrasonido')) {
+      return [
+        { name: 'Gel', quantity: 1 },
+        { name: 'Electrodo', quantity: 2 },
+      ];
+    }
+    if (normalized.includes('vendaje') || normalized.includes('tape') || normalized.includes('deportiv')) {
+      return [
+        { name: 'Kinesiotape', quantity: 1 },
+        { name: 'Alcohol', quantity: 1 },
+      ];
+    }
+    if (normalized.includes('terapia') || normalized.includes('descarga') || normalized.includes('masaje')) {
+      return [
+        { name: 'Crema', quantity: 1 },
+        { name: 'Guante', quantity: 1 },
+      ];
+    }
+    return [];
+  }
 }
 
 interface PainMapPointDbRow {

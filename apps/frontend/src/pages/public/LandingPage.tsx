@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Specialty, MedicalService, Professional } from '@citassistema/shared-types';
-import { MOCK_SPECIALTIES, MOCK_SERVICES, MOCK_PROFESSIONALS, MOCK_FAQS } from '../../data/mockData';
+import { MOCK_FAQS } from '../../data/mockData';
 import { fetchSpecialties, fetchServices, fetchProfessionals } from '../../services/api';
 import { Header } from '../../components/public/Header';
 import { Footer } from '../../components/public/Footer';
@@ -19,9 +19,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onNavigateLogin,
 }) => {
   const { branding, theme, isSuspended } = useClinicBranding();
-  const [specialtiesList, setSpecialtiesList] = useState<Specialty[]>(MOCK_SPECIALTIES);
-  const [servicesList, setServicesList] = useState<MedicalService[]>(MOCK_SERVICES);
-  const [professionalsList, setProfessionalsList] = useState<Professional[]>(MOCK_PROFESSIONALS);
+  const [specialtiesList, setSpecialtiesList] = useState<Specialty[]>([]);
+  const [servicesList, setServicesList] = useState<MedicalService[]>([]);
+  const [professionalsList, setProfessionalsList] = useState<Professional[]>([]);
   const [activeSpecialtyFilter, setActiveSpecialtyFilter] = useState<string>('ALL');
   const [serviceSearchTerm, setServiceSearchTerm] = useState<string>('');
   const [expandedFaqIndex, setExpandedFaqIndex] = useState<number | null>(0);

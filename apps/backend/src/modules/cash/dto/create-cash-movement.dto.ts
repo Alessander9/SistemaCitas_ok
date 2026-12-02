@@ -1,5 +1,5 @@
 import {
-  IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -9,7 +9,7 @@ import {
 import { CashMovementType } from '@citassistema/shared-types';
 
 export class CreateCashMovementDto {
-  @IsEnum(['sale', 'purchase', 'adjustment', 'return', 'waste'])
+  @IsIn(['sale', 'purchase', 'adjustment', 'return', 'waste'])
   type: CashMovementType;
 
   @IsNumber()

@@ -9,52 +9,7 @@ import {
   AdminOverview,
 } from '../../../services/api/admin.api';
 
-const FALLBACK_CLINICS: ClinicRecord[] = [
-  {
-    id: 'a0000000-0000-4000-a000-000000000001',
-    name: 'Clínica Sanitas Lima',
-    legalName: 'Sanitas Salud Integral S.A.C.',
-    ruc: '20601928371',
-    slug: 'clinica-demo',
-    city: 'Lima, San Isidro',
-    address: 'Av. Javier Prado Este 1120, San Isidro',
-    doctors: 4,
-    adminsCount: 1,
-    consultingRooms: 10,
-    activeAppointments: 0,
-    monthAppointments: 0,
-    status: 'active',
-    isActive: true,
-    monthlyRevenue: 'S/ 0.00',
-    revenueAmount: 0,
-    phone: '+51 (01) 482-9100',
-    email: 'admision.lima@sanitas.pe',
-    renipressCode: '00029182',
-    ipressCategory: 'Policlínico de Especialidades (I-3)',
-  },
-  {
-    id: 'a0000000-0000-4000-a000-000000000002',
-    name: 'Centro Médico Arequipa Salud',
-    legalName: 'Servicios Médicos Arequipa S.R.L.',
-    ruc: '20504829182',
-    slug: 'centro-arequipa',
-    city: 'Arequipa, Yanahuara',
-    address: 'Calle Bolognesi 412, Yanahuara',
-    doctors: 2,
-    adminsCount: 1,
-    consultingRooms: 5,
-    activeAppointments: 0,
-    monthAppointments: 0,
-    status: 'active',
-    isActive: true,
-    monthlyRevenue: 'S/ 0.00',
-    revenueAmount: 0,
-    phone: '+51 (054) 251-400',
-    email: 'arequipa@sanitas.pe',
-    renipressCode: '00034190',
-    ipressCategory: 'Centro Médico (I-3)',
-  },
-];
+const FALLBACK_CLINICS: ClinicRecord[] = [];
 
 export function useSuperAdminClinics(onSwitchClinic?: (clinicId: string) => void) {
   const [clinics, setClinics] = useState<ClinicRecord[]>(FALLBACK_CLINICS);

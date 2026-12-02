@@ -1,5 +1,5 @@
 import {
-  IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -12,7 +12,7 @@ export class CreateInventoryMovementDto {
   @IsUUID()
   productId: string;
 
-  @IsEnum(['sale', 'purchase', 'adjustment', 'return', 'waste'])
+  @IsIn(['sale', 'purchase', 'adjustment', 'return', 'waste'])
   type: InventoryMovementType;
 
   @IsNumber()

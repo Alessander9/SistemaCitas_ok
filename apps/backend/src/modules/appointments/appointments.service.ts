@@ -115,6 +115,25 @@ function parseTimeString(timeStr: string): string {
   return timeStr;
 }
 
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatIsoDate(value: string | Date | null | undefined): string {
+  if (!value) return '';
+  if (value instanceof Date) {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, '0');
+    const d = String(value.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return String(value).split('T')[0];
+}
+
 // ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
@@ -139,7 +158,11 @@ export class AppointmentsService {
     serviceId: string,
     date: string,
   ): Promise<AvailabilitySlot[]> {
-    const dayOfWeek = getDayOfWeek(date);
+    const cleanDate = formatIsoDate(date);
+    if (!cleanDate || cleanDate < getTodayIso()) {
+      return [];
+    }
+    const dayOfWeek = getDayOfWeek(cleanDate);
 
     // 1. Service duration
     const { rows: durationRows } = await this.db.query<DurationDbRow>(
@@ -248,8 +271,12 @@ export class AppointmentsService {
   async create(
     clinicId: string,
     dto: CreateAppointmentDto,
-    userId: string,
+    userId: string | null,
   ): Promise<Appointment> {
+    if (formatIsoDate(dto.appointmentDate) < getTodayIso()) {
+      throw new BadRequestException('No se pueden agendar citas en fechas pasadas.');
+    }
+
     // Validate service exists and belongs to clinic
     const { rows: svcRows } = await this.db.query<DurationDbRow>(
       `SELECT duration_minutes FROM services WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
@@ -469,7 +496,7 @@ export class AppointmentsService {
     clinicId: string,
     id: string,
     newStatus: AppointmentStatus,
-    userId: string,
+    userId: string | null,
     reason?: string,
   ): Promise<Appointment> {
     const appointment = await this.findOne(clinicId, id);
@@ -524,7 +551,7 @@ export class AppointmentsService {
     return this.findOne(clinicId, id);
   }
 
-  async cancel(clinicId: string, id: string, dto: CancelAppointmentDto, userId: string): Promise<Appointment> {
+  async cancel(clinicId: string, id: string, dto: CancelAppointmentDto, userId: string | null): Promise<Appointment> {
     return this.updateStatus(clinicId, id, AppointmentStatus.CANCELLED, userId, dto.reason);
   }
 
@@ -532,8 +559,12 @@ export class AppointmentsService {
     clinicId: string,
     id: string,
     dto: RescheduleAppointmentDto,
-    userId: string,
+    userId: string | null,
   ): Promise<Appointment> {
+    if (formatIsoDate(dto.appointmentDate) < getTodayIso()) {
+      throw new BadRequestException('No se puede reprogramar una cita a una fecha pasada.');
+    }
+
     const appointment = await this.findOne(clinicId, id);
 
     // Verify service duration
@@ -670,9 +701,7 @@ export class AppointmentsService {
       if (rows.length === 0) return;
       const row = rows[0];
 
-      const formattedDate = typeof row.appointment_date === 'string'
-        ? row.appointment_date.split('T')[0]
-        : String(row.appointment_date).split('T')[0];
+      const formattedDate = formatIsoDate(row.appointment_date);
 
       const bookingCode = `CIT-${new Date().getFullYear()}-${row.id.substring(0, 4).toUpperCase()}`;
 
@@ -713,6 +742,10 @@ export class AppointmentsService {
     tenantClinicId: string | undefined,
     dto: CreatePublicBookingDto,
   ): Promise<{ id: string; bookingCode: string; status: string; appointment: Appointment }> {
+    if (formatIsoDate(dto.appointmentDate) < getTodayIso()) {
+      throw new BadRequestException('No se pueden agendar citas en fechas pasadas.');
+    }
+
     let clinicId = tenantClinicId;
     if (!clinicId) {
       const { rows: cRows } = await this.db.query<{ id: string }>(
@@ -947,11 +980,7 @@ export class AppointmentsService {
       professionalName: `${row.professional_first_name} ${row.professional_last_name}`,
       serviceId: row.service_id,
       serviceName: row.service_name,
-      appointmentDate: row.appointment_date
-        ? (typeof row.appointment_date === 'string'
-          ? row.appointment_date.split('T')[0]
-          : String(row.appointment_date).split('T')[0])
-        : '',
+      appointmentDate: formatIsoDate(row.appointment_date),
       startTime: row.start_time
         ? (typeof row.start_time === 'string' ? row.start_time.substring(0, 5) : String(row.start_time).substring(0, 5))
         : '',

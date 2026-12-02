@@ -9,69 +9,9 @@ import {
 } from './types';
 import { soundEffects } from '../../utils/soundEffects';
 
-const INITIAL_FALLBACK_APPOINTMENTS: ReceptionAppointment[] = [
-  {
-    id: 'rec-1',
-    time: '09:30 AM',
-    patientName: 'María Santos López',
-    dni: '45892110',
-    phone: '51987654321',
-    doctor: 'Dra. María González',
-    service: 'Terapia Manual Ortopédica',
-    priceAmount: 80,
-    priceLabel: 'S/ 80.00',
-    status: 'waiting',
-    paid: true,
-    paymentMethod: 'Yape',
-    room: 'Box 102',
-  },
-  {
-    id: 'rec-2',
-    time: '10:00 AM',
-    patientName: 'Carlos Benítez Vega',
-    dni: '72109845',
-    phone: '51981234567',
-    doctor: 'Dra. María González',
-    service: 'Rehabilitación Deportiva',
-    priceAmount: 100,
-    priceLabel: 'S/ 100.00',
-    status: 'in_consultation',
-    paid: true,
-    paymentMethod: 'POS Tarjeta',
-    room: 'Box 101',
-  },
-  {
-    id: 'rec-3',
-    time: '11:00 AM',
-    patientName: 'Rosa Morales Silva',
-    dni: '09843211',
-    phone: '51994561230',
-    doctor: 'Dr. Carlos Mendoza',
-    service: 'Consulta Traumatológica',
-    priceAmount: 150,
-    priceLabel: 'S/ 150.00',
-    status: 'pending_arrival',
-    paid: false,
-    room: 'Box 103',
-  },
-  {
-    id: 'rec-4',
-    time: '11:45 AM',
-    patientName: 'Jorge Ramírez Castro',
-    dni: '41209384',
-    phone: '51977112233',
-    doctor: 'Dra. María González',
-    service: 'Descarga Muscular Completa',
-    priceAmount: 70,
-    priceLabel: 'S/ 70.00',
-    status: 'pending_arrival',
-    paid: true,
-    paymentMethod: 'Plin',
-    room: 'Box 102',
-  },
-];
+const INITIAL_FALLBACK_APPOINTMENTS: ReceptionAppointment[] = [];
 
-const OPENING_CASH_COLLECTED = 1170;
+const OPENING_CASH_COLLECTED = 0;
 
 export function formatPen(amount: number): string {
   return `S/ ${amount.toLocaleString('es-PE', {
@@ -120,9 +60,9 @@ export function useReceptionDashboard() {
               id: a.id,
               time: a.startTime ? a.startTime.slice(0, 5) : '09:00 AM',
               patientName: a.patientName || `${a.patientFirstName || ''} ${a.patientLastName || ''}`.trim() || 'Paciente',
-              dni: a.patientDni || a.patientNationalId || '70000000',
-              phone: a.patientPhone || '51900000000',
-              doctor: a.professionalName || 'Dr(a). Tratante',
+              dni: a.patientDni || a.patientNationalId || '—',
+              phone: a.patientPhone || '',
+              doctor: a.professionalName || 'Especialista',
               service: a.serviceName || 'Consulta Médica',
               priceAmount: price,
               priceLabel: `S/ ${price.toFixed(2)}`,

@@ -194,15 +194,18 @@ export function buildCalendarMonth(params: {
 }): CalendarDay[] {
   const { monthDate, selectedDate, today, availableByDate } = params;
 
-  return buildMonthMatrix(monthDate).map((date) => ({
-    date,
-    dayNumber: String(Number(date.slice(8, 10))),
-    isToday: date === today,
-    isPast: isPastDate(date, today),
-    isCurrentMonth: isSameMonth(date, monthDate),
-    isSelected: date === selectedDate,
-    availableCount: availableByDate[date] ?? 0,
-  }));
+  return buildMonthMatrix(monthDate).map((date) => {
+    const past = isPastDate(date, today);
+    return {
+      date,
+      dayNumber: String(Number(date.slice(8, 10))),
+      isToday: date === today,
+      isPast: past,
+      isCurrentMonth: isSameMonth(date, monthDate),
+      isSelected: !past && date === selectedDate,
+      availableCount: past ? 0 : (availableByDate[date] ?? 0),
+    };
+  });
 }
 
 /** Builds the Monday → Saturday agenda of a given week. */
@@ -216,9 +219,11 @@ export function buildWeekAvailability(params: {
   const weekEnd = buildWeekDates(weekStart)[5];
 
   const days: AgendaDay[] = buildWeekDates(weekStart).map((date) => {
+    const past = isPastDate(date, today);
     const daySlots = slots
       .filter((slot) => slot.date === date)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .map((slot) => (past ? { ...slot, state: 'unavailable' as const } : slot));
 
     return {
       date,
@@ -227,8 +232,9 @@ export function buildWeekAvailability(params: {
       monthShort: formatDayMonth(date).split(' ')[1],
       dateLabel: formatWeekdayDay(date),
       isToday: date === today,
-      isSelected: date === selectedDate,
-      availableCount: countAvailable(daySlots),
+      isPast: past,
+      isSelected: !past && date === selectedDate,
+      availableCount: past ? 0 : countAvailable(daySlots),
       slots: daySlots,
     };
   });

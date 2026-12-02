@@ -271,3 +271,68 @@ export async function deductConfirmedSupplies(
   }
   return await res.json();
 }
+
+export interface PatientConsultationPreload {
+  isReturning: boolean;
+  lastRecord: {
+    id: string;
+    chiefComplaint?: string;
+    diagnosis?: string;
+    treatmentPlan?: string;
+    painScale?: number;
+    notes?: string;
+    createdAt: string;
+  } | null;
+  previousEva: number | null;
+  previousPainPoints: PainPoint[];
+  activeTreatment: {
+    id: string;
+    name: string;
+    completedSessions: number;
+    totalSessions: number;
+  } | null;
+}
+
+export async function fetchPatientConsultationPreload(
+  patientId: string,
+): Promise<PatientConsultationPreload | null> {
+  try {
+    const res = await fetch(`${API_BASE}/clinical/patients/${encodeURIComponent(patientId)}/preload`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as PatientConsultationPreload;
+  } catch {
+    return null;
+  }
+}
+
+export async function finalizeConsultationAutomation(payload: {
+  patientId?: string;
+  patientName?: string;
+  patientEmail?: string;
+  serviceName?: string;
+  diagnosis?: string;
+  prescriptionSummary?: string;
+  homeExercises?: string;
+  supplies?: Array<{ productId?: string; name: string; quantity: number }>;
+  sendEmail?: boolean;
+  skipKardex?: boolean;
+}): Promise<{
+  deductedCount: number;
+  supplyDetails: string[];
+  emailSent: boolean;
+  recipientEmail?: string;
+} | null> {
+  try {
+    const res = await fetch(`${API_BASE}/clinical/consultations/finalize`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}

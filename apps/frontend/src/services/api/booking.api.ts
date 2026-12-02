@@ -4,8 +4,6 @@ import {
   MedicalService,
   Professional,
 } from '@citassistema/shared-types';
-import { MOCK_SPECIALTIES, MOCK_SERVICES, MOCK_PROFESSIONALS } from '../../data/mockData';
-import { buildMockWeekAvailability } from '../../data/mockAvailability';
 
 const API_BASE = '/api';
 
@@ -17,13 +15,10 @@ export async function fetchSpecialties(): Promise<Specialty[]> {
     const res = await fetch(`${API_BASE}/specialties?activeOnly=true`);
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
     const data = await res.json();
-    if (Array.isArray(data) && data.length > 0) {
-      return data;
-    }
-    return MOCK_SPECIALTIES;
+    return Array.isArray(data) ? data : [];
   } catch (error) {
-    console.warn('Could not fetch specialties from backend API, using fallback data:', error);
-    return MOCK_SPECIALTIES;
+    console.warn('Could not fetch specialties from backend API:', error);
+    return [];
   }
 }
 
@@ -38,17 +33,10 @@ export async function fetchServices(specialtyId?: string): Promise<MedicalServic
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
     const data = await res.json();
-    if (Array.isArray(data) && data.length > 0) {
-      return data;
-    }
-    return specialtyId
-      ? MOCK_SERVICES.filter((s) => s.specialtyId === specialtyId)
-      : MOCK_SERVICES;
+    return Array.isArray(data) ? data : [];
   } catch (error) {
-    console.warn('Could not fetch services from backend API, using fallback data:', error);
-    return specialtyId
-      ? MOCK_SERVICES.filter((s) => s.specialtyId === specialtyId)
-      : MOCK_SERVICES;
+    console.warn('Could not fetch services from backend API:', error);
+    return [];
   }
 }
 
@@ -60,22 +48,13 @@ export async function fetchProfessionals(): Promise<Professional[]> {
     const res = await fetch(`${API_BASE}/professionals`);
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
     const data = await res.json();
-    if (Array.isArray(data) && data.length > 0) {
-      return data.map((prof: Record<string, unknown>) => ({
-        ...prof,
-        avatarUrl:
-          (prof.avatarUrl as string) ||
-          (String(prof.firstName || '').includes('María')
-            ? 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400'
-            : String(prof.firstName || '').includes('Carlos')
-            ? 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=400'
-            : 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400'),
-      })) as Professional[];
+    if (Array.isArray(data)) {
+      return data as Professional[];
     }
-    return MOCK_PROFESSIONALS;
+    return [];
   } catch (error) {
-    console.warn('Could not fetch professionals from backend API, using fallback data:', error);
-    return MOCK_PROFESSIONALS;
+    console.warn('Could not fetch professionals from backend API:', error);
+    return [];
   }
 }
 
@@ -125,8 +104,6 @@ function normalizeAvailabilityPayload(data: unknown, fallbackDate?: string): Ava
  * Weekly availability for the agenda (Monday → Saturday).
  */
 export async function fetchWeekAvailability(params: AvailabilityQuery): Promise<AvailabilitySlot[]> {
-  const fallback = () => buildMockWeekAvailability(params);
-
   try {
     const start = new Date(`${params.startDate}T00:00:00`);
     const days = Array.from({ length: 6 }, (_, i) => {
@@ -147,11 +124,10 @@ export async function fetchWeekAvailability(params: AvailabilityQuery): Promise<
       }),
     );
 
-    const flat = perDay.flat();
-    return flat.length > 0 ? flat : fallback();
+    return perDay.flat();
   } catch (error) {
-    console.warn('Could not fetch weekly availability, using demo dataset:', error);
-    return fallback();
+    console.warn('Could not fetch weekly availability:', error);
+    return [];
   }
 }
 
@@ -177,10 +153,10 @@ export async function fetchDayAvailability(params: AvailabilityQuery): Promise<A
     const slots = normalizeAvailabilityPayload(await res.json(), params.startDate);
     if (slots) return slots;
   } catch (error) {
-    console.warn('Could not fetch daily availability, using demo dataset:', error);
+    console.warn('Could not fetch daily availability:', error);
   }
 
-  return buildMockWeekAvailability(params).filter((slot) => slot.date === params.startDate);
+  return [];
 }
 
 export interface CreateAppointmentPayload {

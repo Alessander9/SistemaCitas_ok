@@ -32,10 +32,11 @@ export class PaymentsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @CurrentTenant() clinicId: string,
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreatePaymentDto,
   ): Promise<Payment> {
-    return this.paymentsService.create(clinicId, dto, userId);
+    await assertPatientOwnership(this.db, clinicId, user, dto.patientId);
+    return this.paymentsService.create(clinicId, dto, user.id);
   }
 
   @Get(':id')

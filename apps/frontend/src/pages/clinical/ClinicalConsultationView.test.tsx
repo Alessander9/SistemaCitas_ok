@@ -5,7 +5,17 @@ import { ClinicalConsultationView } from './ClinicalConsultationView';
 describe('ClinicalConsultationView Component', () => {
   it('renders active patient sidebar info and initial medical record tab', () => {
     const onBack = vi.fn();
-    render(<ClinicalConsultationView onBack={onBack} />);
+    render(
+      <ClinicalConsultationView
+        onBack={onBack}
+        patientData={{
+          patientName: 'Carlos Benítez Vega',
+          dni: '72109845',
+          age: '34 años',
+          service: 'Rehabilitación Deportiva',
+        }}
+      />
+    );
 
     expect(screen.getByText('Carlos Benítez Vega')).toBeInTheDocument();
     expect(screen.getByText(/DNI: 72109845/i)).toBeInTheDocument();
@@ -38,7 +48,18 @@ describe('ClinicalConsultationView Component', () => {
 
   it('allows interacting with EVA pain scale and tab switching', () => {
     const onBack = vi.fn();
-    render(<ClinicalConsultationView onBack={onBack} />);
+    render(
+      <ClinicalConsultationView
+        onBack={onBack}
+        patientData={{
+          patientName: 'Carlos Benítez Vega',
+          dni: '72109845',
+          meds: [
+            { medicationName: 'Ibuprofeno 400mg', dose: '1 comprimido', route: 'Oral', frequency: 'Cada 8 horas', duration: '3 días' },
+          ],
+        }}
+      />
+    );
 
     // Click on EVA scale button 9
     const painBtn9 = screen.getByRole('button', { name: '9' });

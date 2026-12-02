@@ -1,5 +1,5 @@
 import {
-  IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsObject,
@@ -30,7 +30,7 @@ export class CreatePaymentDto {
   currency?: string;
 
   @IsOptional()
-  @IsEnum(['cash', 'credit_card', 'debit_card', 'transfer', 'insurance', 'yape', 'plin', 'other'], {
+  @IsIn(['cash', 'credit_card', 'debit_card', 'transfer', 'insurance', 'yape', 'plin', 'other'], {
     message: 'Método de pago no válido.',
   })
   method?: PaymentMethod;

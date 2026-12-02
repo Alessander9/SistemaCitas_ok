@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MaterialIcon } from '../ui/MaterialIcon';
+import { fetchPatientByDocument, PatientLastAppointment } from '../../services/api/patients.api';
 import {
   CreateReceptionBookingInput,
   PaymentMethod,
@@ -41,6 +42,43 @@ export const ReceptionQuickBookingModal: React.FC<ReceptionQuickBookingModalProp
   const [urgent, setUrgent] = useState(false);
   const [showExtraFields, setShowExtraFields] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dniLookupStatus, setDniLookupStatus] = useState<'idle' | 'loading' | 'found' | 'not-found'>('idle');
+  const [lastAppointment, setLastAppointment] = useState<PatientLastAppointment | null>(null);
+
+  useEffect(() => {
+    const cleanDni = dni.trim();
+    if (!/^\d{8}$/.test(cleanDni)) {
+      setDniLookupStatus('idle');
+      setLastAppointment(null);
+      return;
+    }
+
+    let cancelled = false;
+    setDniLookupStatus('loading');
+
+    fetchPatientByDocument({ documentType: 'DNI', documentNumber: cleanDni }).then((res) => {
+      if (cancelled) return;
+      if (res.status === 'found') {
+        const fullName = `${res.patient.firstName} ${res.patient.lastName}`.trim();
+        if (fullName) setPatientName(fullName);
+        if (res.patient.phone) setPhone((prev) => prev || res.patient.phone || '');
+        if (res.patient.email) setEmail((prev) => prev || res.patient.email || '');
+        setLastAppointment(res.patient.lastAppointment ?? null);
+        setError(null);
+        setDniLookupStatus('found');
+      } else if (res.status === 'not-found') {
+        setLastAppointment(null);
+        setDniLookupStatus('not-found');
+      } else {
+        setLastAppointment(null);
+        setDniLookupStatus('idle');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dni]);
 
   const currentPrice = SERVICE_CATALOG.find((s) => s.name === service)?.price ?? 80;
 
@@ -98,6 +136,21 @@ export const ReceptionQuickBookingModal: React.FC<ReceptionQuickBookingModalProp
                     setError(null);
                   }}
                 />
+                {dniLookupStatus === 'loading' && (
+                  <small style={{ color: '#0284c7', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>
+                    Consultando DNI...
+                  </small>
+                )}
+                {dniLookupStatus === 'found' && (
+                  <small style={{ color: '#059669', fontSize: '0.75rem', marginTop: '4px', display: 'block', fontWeight: 600 }}>
+                    ✓ Datos encontrados automáticamente
+                  </small>
+                )}
+                {dniLookupStatus === 'not-found' && (
+                  <small style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '4px', display: 'block' }}>
+                    DNI no encontrado. Ingresa el nombre manualmente.
+                  </small>
+                )}
               </div>
               <div className="rd-field">
                 <label htmlFor="rd-name">Nombre del paciente *</label>
@@ -113,6 +166,54 @@ export const ReceptionQuickBookingModal: React.FC<ReceptionQuickBookingModalProp
                 />
               </div>
             </div>
+
+            {/* Banner 1-clic de paciente recurrente */}
+            {lastAppointment && (
+              <div
+                style={{
+                  background: '#f0fdfa',
+                  border: '1px solid #99f6e4',
+                  borderRadius: '10px',
+                  padding: '10px 12px',
+                  marginBottom: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ fontSize: '0.8rem', color: '#0f766e' }}>
+                  <strong>Paciente recurrente:</strong> última atención el {lastAppointment.appointmentDate} con{' '}
+                  <strong>{lastAppointment.professionalName}</strong> ({lastAppointment.serviceName}).
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const matchedDoc = DOCTORS.find((d) =>
+                      d.toLowerCase().includes(lastAppointment.professionalName.toLowerCase().split(' ')[1] || ''),
+                    );
+                    if (matchedDoc) setDoctor(matchedDoc);
+                    const matchedSvc = SERVICE_CATALOG.find(
+                      (s) => s.name.toLowerCase() === lastAppointment.serviceName.toLowerCase(),
+                    );
+                    if (matchedSvc) setService(matchedSvc.name);
+                  }}
+                  style={{
+                    background: '#0d9488',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '6px 10px',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Repetir último especialista
+                </button>
+              </div>
+            )}
 
             {/* Fila 2: Servicio + Médico */}
             <div className="rd-form-grid-2">

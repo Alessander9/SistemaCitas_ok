@@ -10,7 +10,11 @@ interface ChatMessage {
   inlineButtons?: Array<{ text: string; action: string; apptId: string }>;
 }
 
-export function TelegramBotPage() {
+interface TelegramBotPageProps {
+  onBack?: () => void;
+}
+
+export function TelegramBotPage({ onBack }: TelegramBotPageProps = {}) {
   const [linkingCode, setLinkingCode] = useState<string | null>('482910');
   const [isLinked, setIsLinked] = useState<boolean>(true);
   const [chatInput, setChatInput] = useState<string>('');
@@ -131,7 +135,29 @@ export function TelegramBotPage() {
           <h1 className="telegram-title">Integración con Telegram</h1>
           <p className="telegram-subtitle">Bot operativo para médicos · Agenda en tiempo real · Resumen diario 9:00 PM</p>
         </div>
-        <div className="telegram-status">
+        <div className="telegram-status" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '10px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#334155',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <MaterialIcon name="arrow_back" size={15} />
+              <span>Volver al Dashboard</span>
+            </button>
+          )}
           {isLinked ? (
             <span className="tg-badge linked" id="tg-status-badge">● Bot Conectado (@CitasSistemaBot)</span>
           ) : (

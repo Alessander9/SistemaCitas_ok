@@ -225,6 +225,7 @@ export interface AgendaDay {
   monthShort: string;
   dateLabel: string;
   isToday: boolean;
+  isPast?: boolean;
   isSelected: boolean;
   availableCount: number;
   slots: SlotAvailability[];

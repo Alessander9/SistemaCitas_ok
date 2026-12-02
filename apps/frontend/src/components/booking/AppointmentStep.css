@@ -2068,10 +2068,15 @@
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
-.apx-iconbtn:hover {
+.apx-iconbtn:hover:not(:disabled) {
   color: var(--apx-primary);
   background: var(--apx-accent-soft);
   border-color: var(--apx-accent-border);
+}
+
+.apx-iconbtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .apx-iconbtn:focus-visible {
@@ -2627,9 +2632,16 @@
   transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.apx-agenda__dayhead:hover {
+.apx-agenda__dayhead:hover:not(:disabled) {
   background: var(--apx-accent-soft);
   border-color: var(--apx-accent-border);
+}
+
+.apx-agenda__dayhead.is-past,
+.apx-agenda__dayhead:disabled {
+  opacity: 0.48;
+  background: var(--apx-surface-alt, #f8fafc);
+  cursor: not-allowed;
 }
 
 .apx-agenda__dayhead.is-today {

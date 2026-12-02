@@ -3,17 +3,18 @@ import { describe, it, expect } from 'vitest';
 import { ReceptionBookingPage } from './ReceptionBookingPage';
 
 describe('ReceptionBookingPage Component', () => {
-  it('renders header, KPI metrics and slots list for reception staff', () => {
+  it('renders header, KPI metrics and slots list for reception staff', async () => {
     render(<ReceptionBookingPage />);
 
     expect(screen.getByText(/Agenda & Agendamiento de Citas/i)).toBeInTheDocument();
     expect(screen.getByText(/Mesa de Admisión & Agenda de Sede/i)).toBeInTheDocument();
     expect(screen.getByText(/Citas Programadas Hoy/i)).toBeInTheDocument();
-    expect(screen.getByText(/María Santos López/i)).toBeInTheDocument();
+    expect(await screen.findByText(/María Santos López/i)).toBeInTheDocument();
   });
 
-  it('allows filtering by doctor and searching patients', () => {
+  it('allows filtering by doctor and searching patients', async () => {
     render(<ReceptionBookingPage />);
+    await screen.findByText(/Carlos Benítez Vega/i);
 
     const searchInput = screen.getByPlaceholderText(/Buscar paciente o DNI/i);
     fireEvent.change(searchInput, { target: { value: 'Carlos Benítez' } });
@@ -21,7 +22,7 @@ describe('ReceptionBookingPage Component', () => {
     expect(screen.getByText(/Carlos Benítez Vega/i)).toBeInTheDocument();
   });
 
-  it('opens express booking modal and submits new appointment', () => {
+  it('opens express booking modal and submits new appointment', async () => {
     render(<ReceptionBookingPage />);
 
     const newBtn = screen.getByRole('button', { name: /Nueva Cita Express/i });
@@ -29,12 +30,12 @@ describe('ReceptionBookingPage Component', () => {
 
     expect(screen.getByText(/Agendamiento Express \(Ventanilla & Teléfono\)/i)).toBeInTheDocument();
 
-    const quickBtn = screen.getByRole('button', { name: /Luciana Paredes/i });
-    fireEvent.click(quickBtn);
+    fireEvent.change(screen.getByPlaceholderText(/Ej\. 73766954/i), { target: { value: '74819203' } });
+    fireEvent.change(screen.getByPlaceholderText(/Nombres y Apellidos/i), { target: { value: 'Luciana Paredes Soto' } });
 
     const submitBtn = screen.getByRole('button', { name: /Confirmar Cita & Notificar/i });
     fireEvent.click(submitBtn);
 
-    expect(screen.getAllByText(/Luciana Paredes Soto/i).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Luciana Paredes Soto/i)).length).toBeGreaterThan(0);
   });
 });

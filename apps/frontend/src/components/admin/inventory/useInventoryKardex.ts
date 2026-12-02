@@ -34,18 +34,9 @@ export const INV_MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
   waste: 'Salida – Merma / Vencido',
 };
 
-const INITIAL_FALLBACK_PRODUCTS: InventoryProduct[] = [
-  { id: 'p1', name: 'Alcohol Isopropílico 70%', sku: 'ALC-70', category: 'Antisépticos', unit: 'ml', currentStock: 450, minStock: 200, costPrice: 0.05, sellPrice: 0.08, isLowStock: false },
-  { id: 'p2', name: 'Guantes Nitrilo M', sku: 'GLV-NIT-M', category: 'EPP', unit: 'par', currentStock: 30, minStock: 100, costPrice: 0.8, sellPrice: 1.5, isLowStock: true },
-  { id: 'p3', name: 'Algodón Estéril', sku: 'ALG-EST', category: 'Insumos', unit: 'gr', currentStock: 80, minStock: 80, costPrice: 0.06, sellPrice: 0.1, isLowStock: true },
-  { id: 'p4', name: 'Jeringa 5cc', sku: 'JER-5CC', category: 'Descartables', unit: 'unidad', currentStock: 500, minStock: 100, costPrice: 0.3, sellPrice: 0.8, isLowStock: false },
-];
+const INITIAL_FALLBACK_PRODUCTS: InventoryProduct[] = [];
 
-const INITIAL_FALLBACK_MOVEMENTS: InventoryMovement[] = [
-  { id: 'm1', productId: 'p1', productName: 'Alcohol Isopropílico 70%', type: 'purchase', quantity: 1000, notes: 'Pedido mensual', createdAt: '2026-09-01T08:00:00Z' },
-  { id: 'm2', productId: 'p2', productName: 'Guantes Nitrilo M', type: 'sale', quantity: 70, notes: 'Sesión fisioterapia', createdAt: '2026-09-02T09:30:00Z' },
-  { id: 'm3', productId: 'p1', productName: 'Alcohol Isopropílico 70%', type: 'waste', quantity: 50, notes: 'Vencimiento lote', createdAt: '2026-09-02T11:00:00Z' },
-];
+const INITIAL_FALLBACK_MOVEMENTS: InventoryMovement[] = [];
 
 export function useInventoryKardex() {
   const [products, setProducts] = useState<InventoryProduct[]>(INITIAL_FALLBACK_PRODUCTS);

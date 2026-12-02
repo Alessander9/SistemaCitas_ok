@@ -5,6 +5,16 @@ export interface PatientLookupQuery {
   documentNumber: string;
 }
 
+export interface PatientLastAppointment {
+  appointmentDate: string;
+  professionalId: string;
+  professionalName: string;
+  serviceId: string;
+  serviceName: string;
+  specialtyId?: string;
+  specialtyName?: string;
+}
+
 /** Patient data the booking form may pre-fill (all of it coming from the API). */
 export interface PatientLookupMatch {
   documentType: string;
@@ -13,6 +23,8 @@ export interface PatientLookupMatch {
   lastName: string;
   phone?: string;
   email?: string;
+  isReturningPatient?: boolean;
+  lastAppointment?: PatientLastAppointment;
 }
 
 export type PatientLookupResult =
@@ -58,6 +70,11 @@ export async function fetchPatientByDocument(
         lastName: typeof patient.lastName === 'string' ? patient.lastName : '',
         phone: typeof patient.phone === 'string' ? patient.phone : undefined,
         email: typeof patient.email === 'string' ? patient.email : undefined,
+        isReturningPatient: Boolean(patient.isReturningPatient),
+        lastAppointment:
+          patient.lastAppointment && typeof patient.lastAppointment === 'object'
+            ? (patient.lastAppointment as PatientLastAppointment)
+            : undefined,
       },
     };
   } catch (error) {

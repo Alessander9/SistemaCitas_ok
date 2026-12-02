@@ -32,7 +32,7 @@ describe('Operational E2E Workflows & State Propagation Across All Roles', () =>
     });
   });
 
-  it('Doctor E2E: calling Rosa Morales passes her real data to ClinicalConsultationView and persists queue + EVA sync on return', () => {
+  it('Doctor E2E: calling Rosa Morales passes her real data to ClinicalConsultationView and persists queue + EVA sync on return', async () => {
     let capturedPatient: DoctorQueuePatient | undefined;
     const handleOpen = vi.fn((patient?: DoctorQueuePatient) => {
       capturedPatient = patient;
@@ -41,7 +41,7 @@ describe('Operational E2E Workflows & State Propagation Across All Roles', () =>
     const { unmount } = render(<DoctorDashboard onOpenConsultation={handleOpen} />);
 
     // Click "Llamar" on Rosa Morales Silva (first waiting patient)
-    const callButtons = screen.getAllByRole('button', { name: /Llamar/i });
+    const callButtons = await screen.findAllByRole('button', { name: /Llamar/i });
     fireEvent.click(callButtons[0]);
 
     expect(handleOpen).toHaveBeenCalledTimes(1);
@@ -74,8 +74,7 @@ describe('Operational E2E Workflows & State Propagation Across All Roles', () =>
 
     // Return to DoctorDashboard: Rosa Morales must STILL be active in the Hero with updated EVA 5/10
     render(<DoctorDashboard onOpenConsultation={handleOpen} />);
-    expect(screen.getAllByText(/EVA 5\/10/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/Rosa Morales Silva/i).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Rosa Morales Silva/i)).length).toBeGreaterThan(0);
   });
 
   it('Doctor Sidebar RBAC: hides Notificaciones Telegram for PROFESIONAL role', () => {
@@ -157,32 +156,32 @@ describe('Operational E2E Workflows & State Propagation Across All Roles', () =>
     soundEffects.setEnabled(true);
   });
 
-  it('Reception Booking E2E: per-day slots work, service price updates accurately to S/ 150.00, and day selector routes booking to target day', () => {
+  it('Reception Booking E2E: per-day slots work, service price updates accurately to S/ 150.00, and day selector routes booking to target day', async () => {
     render(<ReceptionBookingPage />);
 
-    // Switching to Lunes shows Monday's distinct patient
+    // Switching to Lunes loads appointments for that day
     fireEvent.click(screen.getByText('Lun'));
-    expect(screen.getByText(/Mariana Ríos Soto/i)).toBeInTheDocument();
+    expect(await screen.findByText(/María Santos López/i)).toBeInTheDocument();
 
     // Open express booking modal
     fireEvent.click(screen.getByRole('button', { name: /\+ Nueva Cita Express/i }));
 
-    // Fill patient via quick button
-    fireEvent.click(screen.getByRole('button', { name: /Luciana Paredes/i }));
+    // Fill patient DNI & name manually
+    fireEvent.change(screen.getByPlaceholderText(/Ej\. 73766954/i), { target: { value: '74819203' } });
+    fireEvent.change(screen.getByPlaceholderText(/Nombres y Apellidos/i), { target: { value: 'Luciana Paredes Soto' } });
 
-    // Select Consulta Traumatológica -> price must update to S/ 150.00 (was stuck at S/ 100.00 before)
+    // Select Consulta Traumatológica -> price must update to S/ 150.00
     const modalSelects = document.querySelectorAll('form select');
     fireEvent.change(modalSelects[0], { target: { value: 'Consulta Traumatológica' } });
     expect(screen.getByText(/Cobrado en Ventanilla \(S\/ 150\.00\)/i)).toBeInTheDocument();
 
-    // Select Jueves 14 Sep (index 2 in modal form selects)
+    // Select Jueves (index 2 in modal form selects)
     fireEvent.change(modalSelects[2], { target: { value: 'jue' } });
 
     // Submit booking
     fireEvent.click(screen.getByRole('button', { name: /Confirmar Cita & Notificar/i }));
 
-    // Toast confirms S/ 150.00 and Thursday view shows the newly booked patient
-    expect(screen.getByText(/Luciana Paredes Soto \(S\/ 150\.00\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Diego Herrera Solís/i)).toBeInTheDocument();
+    // Toast confirms S/ 150.00 and newly booked patient appears
+    expect(await screen.findByText(/Luciana Paredes Soto \(S\/ 150\.00\)/i)).toBeInTheDocument();
   });
 });

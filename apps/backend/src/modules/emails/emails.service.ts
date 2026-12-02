@@ -1,7 +1,10 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
@@ -78,13 +81,16 @@ export interface AppointmentEmailDetails {
   amount?: string | number;
   paymentMethod?: string;
   notes?: string;
+  manageUrl?: string;
 }
 
 const DEFAULT_TEMPLATES = DEFAULT_EMAIL_TEMPLATES;
 
 @Injectable()
-export class EmailsService {
+export class EmailsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(EmailsService.name);
   private readonly emailProvider: IEmailProvider;
+  private reminderTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly db: DatabaseService,
@@ -98,12 +104,46 @@ export class EmailsService {
     }
   }
 
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    // Cron automático cada 15 minutos para recordatorios 1 día antes de cada cita
+    const intervalMs = 15 * 60 * 1000;
+    this.reminderTimer = setInterval(() => {
+      this.triggerReminderSweep()
+        .then((res) => {
+          if (res.sentCount > 0 || res.failedCount > 0) {
+            this.logger.log(`[ReminderCron] Barrido automático completado: ${res.sentCount} enviados, ${res.failedCount} fallidos`);
+          }
+        })
+        .catch((err) => {
+          this.logger.warn(`[ReminderCron] Error en barrido automático: ${(err as Error).message}`);
+        });
+    }, intervalMs);
+    this.reminderTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.reminderTimer) {
+      clearInterval(this.reminderTimer);
+      this.reminderTimer = undefined;
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Template Compiler
   // ---------------------------------------------------------------------------
   compileTemplate(template: string, variables: Record<string, string | number> = {}): string {
+    const normalized: Record<string, string | number> = { ...variables };
+    for (const [key, value] of Object.entries(variables)) {
+      if (value === undefined) continue;
+      const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+      const camelKey = key.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
+      if (normalized[snakeKey] === undefined) normalized[snakeKey] = value;
+      if (normalized[camelKey] === undefined) normalized[camelKey] = value;
+    }
+
     return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
-      return variables[key] !== undefined ? String(variables[key]) : '';
+      return normalized[key] !== undefined ? String(normalized[key]) : '';
     });
   }
 
@@ -343,7 +383,7 @@ export class EmailsService {
         patient_name: details.patientName,
         service_name: details.serviceName,
         specialty_name: details.specialtyName || 'Medicina General',
-        professional_name: details.professionalName,
+        professional_name: (details.professionalName || '').replace(/^Dr(a)?\.?\s+/i, '').trim(),
         appointment_date: details.appointmentDate,
         start_time: details.startTime,
         clinic_name: details.clinicName || 'Clínica VitalSalud',
@@ -351,6 +391,7 @@ export class EmailsService {
         clinic_phone: details.clinicPhone || '+51 (01) 710-8000',
         amount: typeof details.amount === 'number' ? details.amount.toFixed(2) : (details.amount || '120.00'),
         payment_method: details.paymentMethod || 'En clínica',
+        manage_url: details.manageUrl || `${process.env.FRONTEND_URL || 'http://localhost:5300'}/?view=booking`,
       },
     });
   }
@@ -378,7 +419,7 @@ export class EmailsService {
         patient_email: details.patientEmail || 'No registrado',
         service_name: details.serviceName,
         specialty_name: details.specialtyName || 'General',
-        professional_name: details.professionalName,
+        professional_name: (details.professionalName || '').replace(/^Dr(a)?\.?\s+/i, '').trim(),
         appointment_date: details.appointmentDate,
         start_time: details.startTime,
         clinic_name: details.clinicName || 'Clínica VitalSalud',
@@ -409,8 +450,141 @@ export class EmailsService {
     });
   }
 
+  /**
+   * Envía resumen post-consulta (receta, indicaciones y rutina de ejercicios en casa) al paciente.
+   */
+  async sendPostConsultationSummaryToPatient(
+    clinicId: string,
+    params: {
+      patientEmail?: string;
+      patientName: string;
+      professionalName: string;
+      serviceName?: string;
+      diagnosis?: string;
+      prescriptionSummary?: string;
+      homeExercises?: string;
+      clinicName?: string;
+      clinicPhone?: string;
+    },
+  ): Promise<EmailLog | null> {
+    if (!params.patientEmail) return null;
+    const clinic = params.clinicName || 'Clínica VitalSalud';
+    const cleanDoctor = (params.professionalName || 'Especialista').replace(/^Dr(a)?\.?\s+/i, '').trim();
+    const html = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); padding: 24px 28px; color: #ffffff;">
+          <h2 style="margin: 0 0 6px; font-size: 20px;">Resumen de tu atención y rutina en casa</h2>
+          <p style="margin: 0; font-size: 13px; opacity: 0.92;">Hola ${params.patientName}, aquí tienes tus indicaciones médicas de ${clinic}.</p>
+        </div>
+        <div style="padding: 24px 28px; color: #0f172a; font-size: 14px; line-height: 1.6;">
+          <p><strong>Especialista:</strong> Dr(a). ${cleanDoctor}</p>
+          ${params.serviceName ? `<p><strong>Atención:</strong> ${params.serviceName}</p>` : ''}
+          ${params.diagnosis ? `<div style="background:#f8fafc;border-left:4px solid #0284c7;padding:12px 14px;border-radius:6px;margin:14px 0;"><strong>Diagnóstico / Evaluación:</strong><br/>${params.diagnosis}</div>` : ''}
+          ${params.prescriptionSummary ? `<div style="background:#f0fdfa;border-left:4px solid #0d9488;padding:12px 14px;border-radius:6px;margin:14px 0;"><strong>Receta e Indicaciones:</strong><br/>${params.prescriptionSummary}</div>` : ''}
+          ${params.homeExercises ? `<div style="background:#fefce8;border-left:4px solid #ca8a04;padding:12px 14px;border-radius:6px;margin:14px 0;"><strong>Rutina de ejercicios en casa:</strong><br/>${params.homeExercises}</div>` : ''}
+          <p style="font-size:12px;color:#64748b;margin-top:20px;">Ante cualquier duda o molestia, contáctanos al ${params.clinicPhone || '+51 (01) 710-8000'}.</p>
+        </div>
+      </div>
+    `;
+
+    return this.sendEmail(clinicId, {
+      to: params.patientEmail,
+      subject: `📋 Resumen de consulta y rutina en casa — ${clinic}`,
+      html,
+    });
+  }
+
+  /**
+   * Envía correo de bienvenida y credenciales al administrador de una nueva clínica (Onboarding SaaS).
+   */
+  async sendClinicOnboardingEmail(
+    clinicId: string,
+    params: {
+      clinicName: string;
+      clinicSlug: string;
+      adminEmail: string;
+      adminName: string;
+      tempPassword?: string;
+    },
+  ): Promise<EmailLog | null> {
+    if (!params.adminEmail) return null;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5300';
+    const loginUrl = `${frontendUrl}/?view=login&clinic=${encodeURIComponent(params.clinicSlug)}`;
+    const html = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%); padding: 24px 28px; color: #ffffff;">
+          <h2 style="margin: 0 0 6px; font-size: 20px;">¡Bienvenida ${params.clinicName}!</h2>
+          <p style="margin: 0; font-size: 13px; opacity: 0.92;">Tu sede ha sido aprovisionada con plantillas, protocolos clínicos y catálogo base.</p>
+        </div>
+        <div style="padding: 24px 28px; color: #0f172a; font-size: 14px; line-height: 1.6;">
+          <p>Hola <strong>${params.adminName}</strong>,</p>
+          <p>Ya puedes ingresar al panel administrativo de tu clínica con estos datos:</p>
+          <ul>
+            <li><strong>Código de sede (slug):</strong> ${params.clinicSlug}</li>
+            <li><strong>Correo de acceso:</strong> ${params.adminEmail}</li>
+            ${params.tempPassword ? `<li><strong>Contraseña inicial:</strong> ${params.tempPassword}</li>` : ''}
+          </ul>
+          <p style="margin-top:20px;">
+            <a href="${loginUrl}" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">Ingresar al Panel Administrativo</a>
+          </p>
+        </div>
+      </div>
+    `;
+
+    return this.sendEmail(clinicId, {
+      to: params.adminEmail,
+      subject: `🚀 Tu clínica ${params.clinicName} está lista — Credenciales de acceso`,
+      html,
+    });
+  }
+
+  /**
+   * Notifica automáticamente al director de la clínica sobre suspensión o reactivación de la sede.
+   */
+  async sendClinicStatusEmail(
+    clinicId: string,
+    params: {
+      clinicName: string;
+      recipientEmail: string;
+      isActive: boolean;
+      reason?: string;
+    },
+  ): Promise<EmailLog | null> {
+    if (!params.recipientEmail) return null;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5300';
+    const title = params.isActive
+      ? `✅ Servicio reactivado — ${params.clinicName}`
+      : `⚠️ Aviso de suspensión de servicio — ${params.clinicName}`;
+    const accent = params.isActive ? '#059669' : '#dc2626';
+    const bodyText = params.isActive
+      ? `Nos complace informarte que el acceso de <strong>${params.clinicName}</strong> ha sido reactivado completamente. Todo tu equipo puede volver a operar con normalidad.`
+      : `Te informamos que el servicio de <strong>${params.clinicName}</strong> ha sido suspendido temporalmente.${params.reason ? ` Motivo: <strong>${params.reason}</strong>.` : ' Por favor regulariza tu estado de cuenta para reactivar el acceso inmediato.'}`;
+
+    const html = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
+        <div style="background: ${accent}; padding: 22px 28px; color: #ffffff;">
+          <h2 style="margin: 0; font-size: 19px;">${title}</h2>
+        </div>
+        <div style="padding: 24px 28px; color: #0f172a; font-size: 14px; line-height: 1.6;">
+          <p>${bodyText}</p>
+          <p style="margin-top:18px;">
+            <a href="${frontendUrl}/?view=login" style="display:inline-block;background:${accent};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">
+              ${params.isActive ? 'Ir al panel de la clínica' : 'Contactar soporte / Regularizar'}
+            </a>
+          </p>
+        </div>
+      </div>
+    `;
+
+    return this.sendEmail(clinicId, {
+      to: params.recipientEmail,
+      subject: title,
+      html,
+    });
+  }
+
   // ---------------------------------------------------------------------------
-  // Reminder Engine (Scheduled Cron & Manual Sweep)
+  // Reminder Engine (Scheduled Cron 1 día antes + Manual Sweep)
   // ---------------------------------------------------------------------------
   async triggerReminderSweep(clinicId?: string): Promise<ReminderSweepResult> {
     const conditions = [
@@ -459,9 +633,11 @@ export class EmailsService {
         continue;
       }
 
-      const formattedDate = typeof appt.appointment_date === 'string'
-        ? appt.appointment_date.split('T')[0]
-        : String(appt.appointment_date).split('T')[0];
+      const rawDate = appt.appointment_date as unknown;
+      const formattedDate =
+        rawDate instanceof Date
+          ? `${rawDate.getFullYear()}-${String(rawDate.getMonth() + 1).padStart(2, '0')}-${String(rawDate.getDate()).padStart(2, '0')}`
+          : String(appt.appointment_date).split('T')[0];
 
       try {
         const log = await this.sendEmail(appt.clinic_id, {

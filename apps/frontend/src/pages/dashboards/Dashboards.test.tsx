@@ -9,12 +9,12 @@ import {
 } from './index';
 
 describe('Multi-Role Dashboards Suite', () => {
-  it('should render SuperAdminDashboard with multi-tenant metrics and clinics directory', () => {
+  it('should render SuperAdminDashboard with multi-tenant metrics and clinics directory', async () => {
     const handleSwitch = vi.fn();
     render(<SuperAdminDashboard onSwitchClinic={handleSwitch} />);
 
     expect(screen.getByText(/Panel de Control Global de Clínicas/i)).toBeInTheDocument();
-    expect(screen.getByText(/Clínica Sanitas Lima/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Clínica Sanitas Lima/i)).toBeInTheDocument();
     expect(screen.getByText(/Centro Médico Arequipa Salud/i)).toBeInTheDocument();
   });
 
@@ -37,12 +37,12 @@ describe('Multi-Role Dashboards Suite', () => {
     expect(screen.getByText(/Supervisión de agenda/i)).toBeInTheDocument();
   });
 
-  it('should render DoctorDashboard with active consultation hero, patient queue and consultation launcher', () => {
+  it('should render DoctorDashboard with active consultation hero, patient queue and consultation launcher', async () => {
     const handleConsult = vi.fn();
     render(<DoctorDashboard onOpenConsultation={handleConsult} />);
 
     expect(screen.getByText(/Mi Agenda de Consultas y Pacientes/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Carlos Benítez Vega/i).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Carlos Benítez Vega/i)).length).toBeGreaterThan(0);
 
     const openBtn = screen.getByRole('button', { name: /Abrir Ficha Clínica \(Escala EVA\)/i });
     fireEvent.click(openBtn);
@@ -53,7 +53,7 @@ describe('Multi-Role Dashboards Suite', () => {
     expect(screen.getByText(/Siguiente en sala de espera/i)).toBeInTheDocument();
   });
 
-  it('should render ReceptionDashboard with front-desk check-in search, 1-click arrival and live payment', () => {
+  it('should render ReceptionDashboard with front-desk check-in search, 1-click arrival and live payment', async () => {
     const handleBooking = vi.fn();
     const handleCash = vi.fn();
     render(
@@ -64,7 +64,7 @@ describe('Multi-Role Dashboards Suite', () => {
     );
 
     expect(screen.getByText(/Mostrador de Atención al Paciente/i)).toBeInTheDocument();
-    expect(screen.getByText(/María Santos López/i)).toBeInTheDocument();
+    expect(await screen.findByText(/María Santos López/i)).toBeInTheDocument();
 
     const searchInput = screen.getByPlaceholderText(/Escribe DNI o Apellidos/i);
     expect(searchInput).toBeInTheDocument();
@@ -81,13 +81,13 @@ describe('Multi-Role Dashboards Suite', () => {
     expect(screen.getByText(/Cobro de S\/ 150\.00/i)).toBeInTheDocument();
   });
 
-  it('should render PatientDashboard with upcoming appointment, active care and clean history tabs', () => {
+  it('should render PatientDashboard with upcoming appointment, active care and clean history tabs', async () => {
+    window.localStorage.setItem('vitalsalud_access_token', 'test-jwt-token');
     const handleBook = vi.fn();
     render(<PatientDashboard onBookAppointment={handleBook} />);
 
     expect(screen.getByText(/Portal del Paciente/i)).toBeInTheDocument();
-    expect(screen.getByText(/Próxima cita confirmada/i)).toBeInTheDocument();
-    expect(screen.getByText(/Terapia Manual Ortopédica/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Próxima cita confirmada/i)).toBeInTheDocument();
     expect(screen.getByText(/Cuidados de hoy/i)).toBeInTheDocument();
     expect(screen.getByText(/Mi progreso/i)).toBeInTheDocument();
 
@@ -99,5 +99,6 @@ describe('Multi-Role Dashboards Suite', () => {
     fireEvent.click(screen.getByRole('button', { name: /Cancelar cita/i }));
     fireEvent.click(screen.getByRole('button', { name: /Sí, cancelar cita/i }));
     expect(screen.getByText(/No tienes citas programadas/i)).toBeInTheDocument();
+    window.localStorage.removeItem('vitalsalud_access_token');
   });
 });

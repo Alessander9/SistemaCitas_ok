@@ -8,6 +8,7 @@ export interface WeekNavigationProps {
   onNextWeek: () => void;
   onCurrentWeek: () => void;
   isCurrentWeek: boolean;
+  disablePrevWeek?: boolean;
 }
 
 /** ‹ week range › + "Esta semana" shortcut, aligned with the agenda. */
@@ -17,12 +18,14 @@ export const WeekNavigation: React.FC<WeekNavigationProps> = ({
   onNextWeek,
   onCurrentWeek,
   isCurrentWeek,
+  disablePrevWeek = false,
 }) => (
   <nav className="apx-weeknav" aria-label="Navegación por semana">
     <button
       type="button"
       className="apx-iconbtn"
       onClick={onPrevWeek}
+      disabled={disablePrevWeek}
       aria-label="Semana anterior"
     >
       <IconChevronLeft size={16} />

@@ -13,6 +13,7 @@ type AppRole = 'SUPER_ADMIN' | 'ADMIN_CLINIC' | 'PROFESIONAL' | 'RECEPCION' | 'P
 type AppView =
   | 'landing'
   | 'booking'
+  | 'manage-booking'
   | 'login'
   | 'dashboard'
   | 'superadmin-users'
@@ -30,6 +31,7 @@ type AppView =
 
 // Lazy-loaded heavy pages and dashboards for optimized bundle splitting
 import { BookingWizard } from './components/booking/BookingWizard';
+const ManageBookingPage = lazy(() => import('./pages/booking/ManageBookingPage').then((m) => ({ default: m.ManageBookingPage })));
 const ClinicalConsultationView = lazy(() => import('./pages/clinical/ClinicalConsultationView').then((m) => ({ default: m.ClinicalConsultationView })));
 const CashRegisterPage = lazy(() => import('./pages/admin/CashRegisterPage').then((m) => ({ default: m.CashRegisterPage })));
 const InventoryPage = lazy(() => import('./pages/admin/InventoryPage').then((m) => ({ default: m.InventoryPage })));
@@ -73,6 +75,7 @@ export const App: React.FC = () => {
       const validViews: AppView[] = [
         'landing',
         'booking',
+        'manage-booking',
         'login',
         'dashboard',
         'superadmin-users',
@@ -127,9 +130,11 @@ export const App: React.FC = () => {
     };
   }, [parseViewFromUrl]);
 
+  const [supervisedClinic, setSupervisedClinic] = useState<{ id: string; name: string } | null>(null);
+
   // ProtectedRoute Guard: valida que el usuario autenticado tenga permiso a la vista
   useEffect(() => {
-    const publicViews: AppView[] = ['landing', 'booking', 'login'];
+    const publicViews: AppView[] = ['landing', 'booking', 'manage-booking', 'login'];
     if (publicViews.includes(currentView)) return;
 
     if (!isAuthenticated && !user) {
@@ -138,19 +143,22 @@ export const App: React.FC = () => {
       return;
     }
 
-    const allowed = ROLE_ALLOWED_VIEWS[activeRole] || [];
+    const baseAllowed = ROLE_ALLOWED_VIEWS[activeRole] || [];
+    const allowed =
+      activeRole === 'SUPER_ADMIN' && supervisedClinic
+        ? Array.from(new Set([...baseAllowed, ...ROLE_ALLOWED_VIEWS.ADMIN_CLINIC]))
+        : baseAllowed;
+
     if (!allowed.includes(currentView)) {
       const fallbackView: AppView = activeRole === 'PACIENTE' ? 'patient-portal' : 'dashboard';
       setCurrentView(fallbackView, true);
     }
-  }, [currentView, activeRole, isAuthenticated, user, setCurrentView]);
+  }, [currentView, activeRole, isAuthenticated, user, supervisedClinic, setCurrentView]);
 
   const [bookingPreselect, setBookingPreselect] = useState<{
     specialtyId?: string;
     serviceId?: string;
   }>({});
-
-  const [supervisedClinic, setSupervisedClinic] = useState<{ id: string; name: string } | null>(null);
 
   const handleStartBooking = (specialtyId?: string, serviceId?: string) => {
     setBookingPreselect({ specialtyId, serviceId });
@@ -320,42 +328,42 @@ export const App: React.FC = () => {
   };
 
   const handleMobileNavigation = (target: string) => {
-    if (target === 'home' || target === 'landing') {
-      setCurrentView('landing');
-    } else if (target === 'booking') {
-      handleStartBooking();
-    } else if (target === 'patient_dashboard') {
-      setActiveRole('PACIENTE');
-      setCurrentView('dashboard');
-    } else if (target === 'prescriptions') {
-      setActiveRole('PACIENTE');
-      setCurrentView('patient-portal');
-    } else if (target === 'login') {
+    const viewMap: Record<string, AppView> = {
+      home: 'landing',
+      landing: 'landing',
+      booking: 'booking',
+      login: 'login',
+      dashboard: 'dashboard',
+      'patient-portal': 'patient-portal',
+      prescriptions: 'patient-portal',
+      'reception-booking': 'reception-booking',
+      reception_booking: 'reception-booking',
+      'cash-register': 'cash-register',
+      cash_register: 'cash-register',
+      inventory: 'inventory',
+      communications: 'communications',
+      'doctor-schedule': 'doctor-schedule',
+      doctor_schedule: 'doctor-schedule',
+      'clinical-consultation': 'clinical-consultation',
+      clinical_consultation: 'clinical-consultation',
+      'telegram-bot': 'telegram-bot',
+      telegram_admin: 'telegram-bot',
+      'superadmin-users': 'superadmin-users',
+      'superadmin-finance': 'superadmin-finance',
+      'superadmin-audit': 'superadmin-audit',
+    };
+
+    if (target === 'login') {
       handleNavigateToLogin();
-    } else if (target === 'reception_dashboard') {
-      setActiveRole('RECEPCION');
-      setCurrentView('dashboard');
-    } else if (target === 'reception_booking') {
-      setActiveRole('RECEPCION');
-      setCurrentView('reception-booking');
-    } else if (target === 'cash_register') {
-      setCurrentView('cash-register');
-    } else if (target === 'inventory') {
-      setCurrentView('inventory');
-    } else if (target === 'doctor_dashboard') {
-      setActiveRole('PROFESIONAL');
-      setCurrentView('dashboard');
-    } else if (target === 'doctor_schedule') {
-      setActiveRole('PROFESIONAL');
-      setCurrentView('doctor-schedule');
-    } else if (target === 'clinical_consultation') {
-      setActiveRole('PROFESIONAL');
-      setCurrentView('clinical-consultation');
-    } else if (target === 'clinic_admin') {
-      setActiveRole('ADMIN_CLINIC');
-      setCurrentView('dashboard');
-    } else if (target === 'telegram_admin') {
-      setCurrentView('telegram-bot');
+      return;
+    }
+    if (target === 'booking') {
+      handleStartBooking();
+      return;
+    }
+    const resolved = viewMap[target];
+    if (resolved) {
+      setCurrentView(resolved);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -384,6 +392,11 @@ export const App: React.FC = () => {
         <Suspense fallback={<div style={{ padding: '2rem' }}><SkeletonLoader count={4} /></div>}>
           <BookingWizard
             onBackToHome={handleBackToLanding}
+            onGoToPortal={
+              isAuthenticated && activeRole === 'PACIENTE'
+                ? () => setCurrentView('dashboard')
+                : undefined
+            }
             preselectedSpecialtyId={bookingPreselect.specialtyId}
             preselectedServiceId={bookingPreselect.serviceId}
           />
@@ -395,6 +408,17 @@ export const App: React.FC = () => {
           onQuickAction={() => handleStartBooking()}
         />
       </>
+    );
+  }
+
+  if (currentView === 'manage-booking') {
+    return (
+      <Suspense fallback={<div style={{ padding: '2rem' }}><SkeletonLoader count={4} /></div>}>
+        <ManageBookingPage
+          onBackToHome={handleBackToLanding}
+          onBookNew={() => handleStartBooking()}
+        />
+      </Suspense>
     );
   }
 
@@ -412,20 +436,27 @@ export const App: React.FC = () => {
     );
   }
 
-  const handleSpeedDialAction = (action: 'fast_booking' | 'scan_dni' | 'cash_register' | 'clinical_eva' | 'whatsapp') => {
+  const handleSpeedDialAction = (
+    action: 'fast_booking' | 'scan_dni' | 'cash_register' | 'clinical_eva' | 'whatsapp' | 'doctor_schedule' | 'superadmin_audit',
+  ) => {
     if (action === 'fast_booking') {
-      setActiveRole('RECEPCION');
       setCurrentView('reception-booking');
     } else if (action === 'cash_register') {
       setCurrentView('cash-register');
     } else if (action === 'clinical_eva') {
-      setActiveRole('PROFESIONAL');
       setCurrentView('clinical-consultation');
+    } else if (action === 'doctor_schedule') {
+      setCurrentView('doctor-schedule');
+    } else if (action === 'superadmin_audit') {
+      setCurrentView('superadmin-audit');
     } else if (action === 'whatsapp') {
       setCurrentView('communications');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const canAccessInventory =
+    activeRole === 'ADMIN_CLINIC' || (activeRole === 'SUPER_ADMIN' && Boolean(supervisedClinic));
 
   return (
     <>
@@ -476,14 +507,14 @@ export const App: React.FC = () => {
             <ClinicalConsultationView
               patientData={activeDoctorPatient}
               onBack={() => setCurrentView('dashboard')}
-              onNavigateToCash={() => setCurrentView('cash-register')}
-              onNavigateToBooking={() => setCurrentView('reception-booking')}
+              onNavigateToBooking={() => setCurrentView('doctor-schedule')}
             />
           )}
 
           {currentView === 'cash-register' && (
             <CashRegisterPage
-              onNavigateToInventory={() => setCurrentView('inventory')}
+              onBack={() => setCurrentView('dashboard')}
+              onNavigateToInventory={canAccessInventory ? () => setCurrentView('inventory') : undefined}
               onNavigateToBooking={() => setCurrentView('reception-booking')}
             />
           )}
@@ -492,9 +523,15 @@ export const App: React.FC = () => {
               onNavigateToCash={() => setCurrentView('cash-register')}
             />
           )}
-          {currentView === 'communications' && <CommunicationsPage />}
-          {currentView === 'telegram-bot' && <TelegramBotPage />}
-          {currentView === 'clinical-knowledge' && <ClinicalKnowledgeAdminPage />}
+          {currentView === 'communications' && (
+            <CommunicationsPage onBack={() => setCurrentView('dashboard')} />
+          )}
+          {currentView === 'telegram-bot' && (
+            <TelegramBotPage onBack={() => setCurrentView('dashboard')} />
+          )}
+          {currentView === 'clinical-knowledge' && (
+            <ClinicalKnowledgeAdminPage onBack={() => setCurrentView('dashboard')} />
+          )}
           {currentView === 'patient-portal' && (
             <PatientPortal
               onLogout={handleNavigateToLogin}
@@ -504,17 +541,21 @@ export const App: React.FC = () => {
         </Suspense>
       </AppShell>
 
-      {activeRole !== 'PACIENTE' && <SpeedDialFAB onAction={handleSpeedDialAction} />}
+      {activeRole !== 'PACIENTE' && (
+        <SpeedDialFAB activeRole={activeRole} onAction={handleSpeedDialAction} />
+      )}
 
       <MobileBottomNav
         activeView={currentView}
         userRole={getMobileRole()}
         onNavigate={handleMobileNavigation}
         onQuickAction={() => {
-          if (activeRole === 'RECEPCION') {
+          if (activeRole === 'RECEPCION' || activeRole === 'ADMIN_CLINIC') {
             setCurrentView('reception-booking');
           } else if (activeRole === 'PROFESIONAL') {
             setCurrentView('clinical-consultation');
+          } else if (activeRole === 'SUPER_ADMIN') {
+            setCurrentView('dashboard');
           } else {
             handleStartBooking();
           }

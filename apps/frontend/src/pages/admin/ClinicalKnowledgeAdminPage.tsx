@@ -18,7 +18,11 @@ import {
 
 type AdminKnowledgeTab = 'protocols' | 'vademecum' | 'macros' | 'audit';
 
-export const ClinicalKnowledgeAdminPage: React.FC = () => {
+interface ClinicalKnowledgeAdminPageProps {
+  onBack?: () => void;
+}
+
+export const ClinicalKnowledgeAdminPage: React.FC<ClinicalKnowledgeAdminPageProps> = ({ onBack }) => {
   const [activeTab, setActiveTab] = useState<AdminKnowledgeTab>('protocols');
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -273,6 +277,30 @@ export const ClinicalKnowledgeAdminPage: React.FC = () => {
 
   return (
     <div style={{ maxWidth: '1220px', margin: '0 auto', padding: '1rem 1rem 3rem' }}>
+      {onBack && (
+        <div style={{ marginBottom: '0.75rem' }}>
+          <button
+            type="button"
+            onClick={onBack}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.45rem 0.85rem',
+              borderRadius: '10px',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#334155',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <MaterialIcon name="arrow_back" size={15} />
+            <span>Volver al Dashboard</span>
+          </button>
+        </div>
+      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 900, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

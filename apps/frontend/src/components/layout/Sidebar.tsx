@@ -213,10 +213,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Brand Header */}
         <div>
           <div className="sidebar-brand">
-            <div
+            <button
+              type="button"
               className="brand-link"
               onClick={() => onNavigate('dashboard')}
               title="CitasSistema — Inicio"
+              style={{ background: 'transparent', border: 'none', textAlign: 'left', padding: 0 }}
             >
               <div className="brand-icon-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <MaterialIcon name="local_hospital" size={18} />
@@ -231,7 +233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </span>
                 </div>
               )}
-            </div>
+            </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               {onToggleCollapse && !isCollapsed && (
@@ -239,6 +241,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   className="collapse-toggle-btn"
                   onClick={onToggleCollapse}
+                  aria-label="Minimizar barra lateral"
                   title="Minimizar barra lateral (Modo Compacto)"
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
@@ -251,6 +254,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer flex items-center justify-center"
                   onClick={onCloseMobile}
+                  aria-label="Cerrar menú"
                 >
                   <MaterialIcon name="close" size={18} />
                 </button>

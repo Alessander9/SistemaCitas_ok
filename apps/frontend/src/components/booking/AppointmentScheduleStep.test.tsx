@@ -191,11 +191,11 @@ describe('AppointmentScheduleStep (Step 4)', () => {
   });
 
   it('lists every slot state of the agenda and keeps the blocked ones disabled', async () => {
-    const { container } = renderStep({ selectedDate: '2026-08-31' });
+    const { container } = renderStep({ selectedDate: '2026-09-02' });
 
     await screen.findByText('Semana del 31 Ago – 05 Sep 2026');
 
-    // Every open day repeats the same grid, so the first column is enough.
+    // Past days in the current week (e.g., 2026-08-31) must be disabled; future/today slots remain enabled.
     expect(
       screen.getAllByRole('button', { name: /09:00 AM – 10:00 AM, disponible, 60 minutos/i })[0],
     ).toBeEnabled();
@@ -221,12 +221,13 @@ describe('AppointmentScheduleStep (Step 4)', () => {
       screen.getAllByRole('button', { name: /09:00 AM – 10:00 AM, disponible, 60 minutos/i })[0],
     );
 
-    expect(onSelectDate).toHaveBeenCalledWith('2026-08-31');
+    // First available (non-past) day in the week is TODAY (2026-09-02)
+    expect(onSelectDate).toHaveBeenCalledWith('2026-09-02');
     expect(onSelectTime).toHaveBeenCalledWith('09:00');
   });
 
   it('marks the chosen slot as selected without relying on colour only', async () => {
-    const { onEdit } = renderStep({ selectedDate: '2026-08-31', selectedTime: '09:00' });
+    const { onEdit } = renderStep({ selectedDate: '2026-09-02', selectedTime: '09:00' });
 
     const slot = await screen.findByRole('button', {
       name: /09:00 AM – 10:00 AM, seleccionado, 60 minutos/i,
@@ -242,16 +243,45 @@ describe('AppointmentScheduleStep (Step 4)', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('prevents selecting past dates and blocks navigating before current month/week', async () => {
+    const { container, onSelectDate } = renderStep({ today: '2026-12-01' });
+    await screen.findByText('Disponibilidad semanal');
+
+    // Previous month & previous week buttons are disabled on current month/week
+    expect(screen.getByRole('button', { name: /Mes anterior/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Semana anterior/i })).toBeDisabled();
+
+    // Nov 30 (visible in Dec 2026 grid) is disabled and has no green availability dot
+    const nov30 = container.querySelector('[data-calendar-day="2026-11-30"]') as HTMLButtonElement | null;
+    expect(nov30).not.toBeNull();
+    expect(nov30).toBeDisabled();
+    expect(nov30?.querySelector('.apx-day__dot')).toBeNull();
+
+    if (nov30) fireEvent.click(nov30);
+    expect(onSelectDate).not.toHaveBeenCalled();
+
+    // Weekly agenda header for Lun 30 Nov is also disabled
+    const heads = container.querySelectorAll<HTMLButtonElement>('.apx-agenda__dayhead');
+    expect(heads[0]).toBeDisabled();
+    fireEvent.click(heads[0]);
+    expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
   it('navigates between weeks and always requests the right week start', async () => {
     renderStep();
     await screen.findByText('Semana del 31 Ago – 05 Sep 2026');
 
-    fireEvent.click(screen.getByRole('button', { name: /Semana anterior/i }));
+    // Cannot navigate to a past week from the current week
+    expect(screen.getByRole('button', { name: /Semana anterior/i })).toBeDisabled();
 
-    expect(await screen.findByText('Semana del 24 Ago – 29 Ago 2026')).toBeInTheDocument();
+    // Navigate forward one week, then return using Esta semana
+    fireEvent.click(screen.getByRole('button', { name: /Semana siguiente/i }));
+
+    expect(await screen.findByText('Semana del 07 Sep – 12 Sep 2026')).toBeInTheDocument();
     expect(fetchWeekAvailability).toHaveBeenCalledWith(
-      expect.objectContaining({ startDate: '2026-08-24' }),
+      expect.objectContaining({ startDate: '2026-09-07' }),
     );
+    expect(screen.getByRole('button', { name: /Semana anterior/i })).toBeEnabled();
 
     const currentWeek = screen.getByRole('button', { name: /Esta semana/i });
     expect(currentWeek).toBeEnabled();

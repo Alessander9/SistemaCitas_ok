@@ -36,7 +36,7 @@ describe('LandingPage Component', () => {
     expect(onStartBooking).toHaveBeenCalled();
   });
 
-  it('filters services when selecting specialty filter chips', () => {
+  it('filters services when selecting specialty filter chips', async () => {
     const onStartBooking = vi.fn();
     const onNavigateLogin = vi.fn();
 
@@ -48,7 +48,7 @@ describe('LandingPage Component', () => {
     );
 
     // Filter by Traumatología
-    const traumaFilterChip = screen.getByRole('button', { name: 'Traumatología y Ortopedia' });
+    const traumaFilterChip = await screen.findByRole('button', { name: 'Traumatología y Ortopedia' });
     fireEvent.click(traumaFilterChip);
 
     expect(screen.getByText('Consulta Médica Traumatológica')).toBeInTheDocument();

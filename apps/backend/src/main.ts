@@ -7,8 +7,8 @@ import { validateEnv } from './config/env.schema';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
-  const env = validateEnv();
   const app = await NestFactory.create(AppModule);
+  const env = validateEnv();
 
   // Harden HTTP response headers & hide framework fingerprint
   const httpAdapter = app.getHttpAdapter();

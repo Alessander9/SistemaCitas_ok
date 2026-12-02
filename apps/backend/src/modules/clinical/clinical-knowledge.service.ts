@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { ParsedClinicalData, ParsedMedicationItem } from './clinical-voice-assistant.service';
 
@@ -730,6 +730,10 @@ export class ClinicalKnowledgeService {
   }
 
   async createProtocol(clinicId: string, dto: ClinicalProtocolDto): Promise<ClinicalProtocolDto> {
+    if (!dto?.pathology?.trim() || !dto?.phase?.trim() || !dto?.homeExercises?.trim()) {
+      throw new BadRequestException('Los campos pathology, phase y homeExercises son obligatorios.');
+    }
+
     const { rows } = await this.db.query<{ id: string }>(
       `INSERT INTO clinical_protocols (clinic_id, pathology, phase, specialty, recommended_techniques, home_exercises, duration_sessions, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -838,6 +842,19 @@ export class ClinicalKnowledgeService {
   }
 
   async createVademecumItem(clinicId: string, dto: VademecumItemDto): Promise<VademecumItemDto> {
+    if (
+      !dto?.medicationName?.trim() ||
+      !dto?.activeIngredient?.trim() ||
+      !dto?.drugClass?.trim() ||
+      !dto?.defaultDose?.trim() ||
+      !dto?.defaultFrequency?.trim() ||
+      !dto?.defaultDuration?.trim()
+    ) {
+      throw new BadRequestException(
+        'Los campos medicationName, activeIngredient, drugClass, defaultDose, defaultFrequency y defaultDuration son obligatorios.',
+      );
+    }
+
     const { rows } = await this.db.query<{ id: string }>(
       `INSERT INTO vademecum_items (
          clinic_id, medication_name, active_ingredient, drug_class, default_dose, default_route,
@@ -927,6 +944,10 @@ export class ClinicalKnowledgeService {
   }
 
   async createVoiceMacro(clinicId: string, dto: VoiceMacroDto): Promise<VoiceMacroDto> {
+    if (!dto?.triggerPhrase?.trim() || !dto?.title?.trim()) {
+      throw new BadRequestException('Los campos triggerPhrase y title son obligatorios.');
+    }
+
     const { rows } = await this.db.query<{ id: string }>(
       `INSERT INTO clinical_voice_macros (clinic_id, trigger_phrase, title, template_data)
        VALUES ($1, $2, $3, $4::jsonb)

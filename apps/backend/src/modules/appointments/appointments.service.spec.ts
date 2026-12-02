@@ -36,9 +36,15 @@ describe('AppointmentsService', () => {
   // ===========================================================================
 
   describe('getAvailableSlots', () => {
-    const DATE = '2026-09-07'; // Monday (day 1)
+    const DATE = '2027-09-06'; // Monday (day 1)
     const SERVICE_ID = 'd0000000-0000-0000-0000-000000000001';
     const PROFESSIONAL_ID = 'e0000000-0000-0000-0000-000000000001';
+
+    it('should return empty slots for past dates', async () => {
+      const slots = await service.getAvailableSlots(CLINIC_ID, PROFESSIONAL_ID, SERVICE_ID, '2020-01-01');
+      expect(slots).toEqual([]);
+      expect(db.query).not.toHaveBeenCalled();
+    });
 
     it('should throw NotFoundException when service does not exist', async () => {
       db.query.mockResolvedValueOnce({ rows: [] });
@@ -143,9 +149,15 @@ describe('AppointmentsService', () => {
       patientId: 'p1',
       professionalId: 'e0000000-0000-0000-0000-000000000001',
       serviceId: 'd0000000-0000-0000-0000-000000000001',
-      appointmentDate: '2026-09-07', // Monday
+      appointmentDate: '2027-09-06', // Monday
       startTime: '09:00',
     };
+
+    it('should reject appointments on past dates', async () => {
+      await expect(
+        service.create(CLINIC_ID, { ...createDto, appointmentDate: '2020-01-01' }, USER_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
 
     it('should throw NotFoundException when service not found', async () => {
       db.query.mockResolvedValueOnce({ rows: [] });

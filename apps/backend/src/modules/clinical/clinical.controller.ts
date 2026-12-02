@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   Post,
   Put,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ClinicalService } from './clinical.service';
 import { ClinicalKnowledgeService } from './clinical-knowledge.service';
+import { EmailsService } from '../emails/emails.service';
 import {
   ClinicalVoiceAssistantService,
   ParsedClinicalData,
@@ -46,6 +48,7 @@ export class ClinicalController {
     private readonly voiceAssistantService: ClinicalVoiceAssistantService,
     private readonly knowledgeService: ClinicalKnowledgeService,
     private readonly db: DatabaseService,
+    @Optional() private readonly emailsService?: EmailsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -327,5 +330,119 @@ export class ClinicalController {
       body.supplies || [],
       body.reference,
     );
+  }
+
+  @Get('patients/:patientId/preload')
+  @Roles(UserRole.ADMIN_CLINIC, UserRole.PROFESIONAL)
+  async getPatientPreload(
+    @CurrentTenant() clinicId: string,
+    @Param('patientId') patientId: string,
+  ) {
+    return this.clinicalService.getPatientConsultationPreload(clinicId, patientId);
+  }
+
+  /**
+   * Automatización al finalizar consulta:
+   * 1) Descuenta automáticamente del Kardex el kit estándar del servicio (o insumos explícitos).
+   * 2) Envía correo automático vía Brevo al paciente con receta, diagnóstico y rutina de ejercicios en casa.
+   */
+  @Post('consultations/finalize')
+  @Roles(UserRole.ADMIN_CLINIC, UserRole.PROFESIONAL)
+  @HttpCode(HttpStatus.OK)
+  async finalizeConsultationAutomation(
+    @CurrentTenant() clinicId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body()
+    body: {
+      patientId?: string;
+      patientName?: string;
+      patientEmail?: string;
+      serviceName?: string;
+      diagnosis?: string;
+      prescriptionSummary?: string;
+      homeExercises?: string;
+      supplies?: Array<{ productId?: string; name: string; quantity: number }>;
+      sendEmail?: boolean;
+      skipKardex?: boolean;
+    },
+  ): Promise<{
+    deductedCount: number;
+    supplyDetails: string[];
+    emailSent: boolean;
+    recipientEmail?: string;
+  }> {
+    let deductedCount = 0;
+    let supplyDetails: string[] = [];
+    if (!body.skipKardex) {
+      const suppliesToDeduct =
+        body.supplies !== undefined
+          ? body.supplies
+          : this.clinicalService.resolveServiceSupplyKit(body.serviceName);
+
+      if (suppliesToDeduct.length > 0) {
+        const kardexResult = await this.knowledgeService.deductConfirmedSupplies(
+          clinicId,
+          user.id,
+          suppliesToDeduct,
+          `Consulta: ${body.serviceName || 'Atención Clínica'}`,
+        );
+        deductedCount = kardexResult.deductedCount;
+        supplyDetails = kardexResult.details;
+      }
+    }
+
+    let recipientEmail = body.patientEmail?.trim();
+    let resolvedPatientName = body.patientName?.trim() || 'Paciente';
+    if (body.sendEmail && !recipientEmail && body.patientId) {
+      const { rows } = await this.db.query<{ email: string | null; first_name: string; last_name: string }>(
+        `SELECT email, first_name, last_name FROM patients WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL LIMIT 1`,
+        [body.patientId, clinicId],
+      );
+      if (rows.length > 0) {
+        recipientEmail = rows[0].email || undefined;
+        if (!body.patientName) {
+          resolvedPatientName = `${rows[0].first_name} ${rows[0].last_name}`.trim();
+        }
+      }
+    }
+
+    let emailSent = false;
+    if (body.sendEmail && this.emailsService && recipientEmail) {
+      const [clinicRes, userRes] = await Promise.all([
+        this.db.query<{ name: string; phone: string | null }>(
+          `SELECT name, phone FROM clinics WHERE id = $1 LIMIT 1`,
+          [clinicId],
+        ),
+        this.db.query<{ first_name: string; last_name: string }>(
+          `SELECT first_name, last_name FROM users WHERE id = $1 LIMIT 1`,
+          [user.id],
+        ),
+      ]);
+      const clinicName = clinicRes.rows[0]?.name || 'Clínica VitalSalud';
+      const clinicPhone = clinicRes.rows[0]?.phone || undefined;
+      const professionalName = userRes.rows[0]
+        ? `${userRes.rows[0].first_name} ${userRes.rows[0].last_name}`.trim()
+        : 'Especialista';
+
+      const log = await this.emailsService.sendPostConsultationSummaryToPatient(clinicId, {
+        patientEmail: recipientEmail,
+        patientName: resolvedPatientName,
+        professionalName,
+        serviceName: body.serviceName,
+        diagnosis: body.diagnosis,
+        prescriptionSummary: body.prescriptionSummary,
+        homeExercises: body.homeExercises,
+        clinicName,
+        clinicPhone,
+      });
+      emailSent = log?.status === 'sent';
+    }
+
+    return {
+      deductedCount,
+      supplyDetails,
+      emailSent,
+      recipientEmail,
+    };
   }
 }

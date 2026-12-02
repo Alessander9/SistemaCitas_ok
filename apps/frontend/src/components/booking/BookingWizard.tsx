@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { MaterialIcon } from '../ui/MaterialIcon';
-import { MOCK_SPECIALTIES, MOCK_SERVICES, MOCK_PROFESSIONALS } from '../../data/mockData';
 import { Specialty, MedicalService, Professional } from '@citassistema/shared-types';
 import { fetchSpecialties, fetchServices, fetchProfessionals, createAppointment } from '../../services/api';
 import {
@@ -44,30 +43,28 @@ import './BookingWizard.css';
 
 interface BookingWizardProps {
   onBackToHome: () => void;
+  onGoToPortal?: () => void;
   preselectedSpecialtyId?: string;
   preselectedServiceId?: string;
 }
 
 export const BookingWizard: React.FC<BookingWizardProps> = ({
   onBackToHome,
+  onGoToPortal,
   preselectedSpecialtyId,
   preselectedServiceId,
 }) => {
   const [step, setStep] = useState<number>(1);
 
   // Live Database State
-  const [specialtiesList, setSpecialtiesList] = useState<Specialty[]>(MOCK_SPECIALTIES);
-  const [servicesList, setServicesList] = useState<MedicalService[]>(MOCK_SERVICES);
-  const [professionalsList, setProfessionalsList] = useState<Professional[]>(MOCK_PROFESSIONALS);
+  const [specialtiesList, setSpecialtiesList] = useState<Specialty[]>([]);
+  const [servicesList, setServicesList] = useState<MedicalService[]>([]);
+  const [professionalsList, setProfessionalsList] = useState<Professional[]>([]);
 
   // Booking State (Step 1)
-  const [selectedSpecialty, setSelectedSpecialty] = useState<Specialty | null>(() => {
-    return MOCK_SPECIALTIES.find((s) => s.id === preselectedSpecialtyId) || null;
-  });
+  const [selectedSpecialty, setSelectedSpecialty] = useState<Specialty | null>(null);
 
-  const [selectedService, setSelectedService] = useState<MedicalService | null>(() => {
-    return MOCK_SERVICES.find((s) => s.id === preselectedServiceId) || null;
-  });
+  const [selectedService, setSelectedService] = useState<MedicalService | null>(null);
 
   const [selectedProfessionalId, setSelectedProfessionalId] = useState<string | null>(
     ANY_AVAILABLE_PROFESSIONAL_ID,
@@ -115,7 +112,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   });
 
   // Confirmation Details (Step 6)
-  const [bookingCode, setBookingCode] = useState<string>('CIT-2026-8491');
+  const [bookingCode, setBookingCode] = useState<string>('');
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -135,40 +132,49 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         if (specs?.length) {
           setSpecialtiesList(specs);
           setSelectedSpecialty((prev) => {
-            if (!prev) return null;
+            if (prev) {
+              return (
+                specs.find((s) => s.id === prev.id) ||
+                specs.find((s) => s.name.toLowerCase() === prev.name.toLowerCase()) ||
+                prev
+              );
+            }
+            if (!preselectedSpecialtyId) return null;
             return (
-              specs.find((s) => s.id === prev.id) ||
-              specs.find((s) => s.name.toLowerCase() === prev.name.toLowerCase()) ||
-              (preselectedSpecialtyId?.includes('fisioterapia')
+              specs.find((s) => s.id === preselectedSpecialtyId) ||
+              (preselectedSpecialtyId.includes('fisioterapia')
                 ? specs.find((s) => s.name.toLowerCase().includes('fisioterapia')) ?? null
-                : preselectedSpecialtyId?.includes('rehabilitacion') ||
-                    preselectedSpecialtyId?.includes('traumatologia')
+                : preselectedSpecialtyId.includes('rehabilitacion') ||
+                    preselectedSpecialtyId.includes('traumatologia')
                   ? specs.find((s) => s.name.toLowerCase().includes('traumatolog')) ?? null
-                  : prev)
+                  : null)
             );
           });
         }
         if (servs?.length) {
           setServicesList(servs);
           setSelectedService((prev) => {
-            if (!prev) return null;
-            return (
-              servs.find((s) => s.id === prev.id) ||
-              servs.find((s) => s.name.toLowerCase() === prev.name.toLowerCase()) ||
-              prev
-            );
+            if (prev) {
+              return (
+                servs.find((s) => s.id === prev.id) ||
+                servs.find((s) => s.name.toLowerCase() === prev.name.toLowerCase()) ||
+                prev
+              );
+            }
+            if (!preselectedServiceId) return null;
+            return servs.find((s) => s.id === preselectedServiceId) ?? null;
           });
         }
         if (profs?.length) setProfessionalsList(profs);
       } catch (err) {
-        console.warn('API error, using mock catalog data:', err);
+        console.warn('No se pudo cargar el catálogo desde la API:', err);
       }
     }
     loadData();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [preselectedSpecialtyId, preselectedServiceId]);
 
   // Selection is stored as an id (ANY_AVAILABLE_PROFESSIONAL_ID = auto-assign).
   const manualProfessionalId =
@@ -671,8 +677,17 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                 </button>
               </div>
 
-              <div style={{ marginTop: '2.5rem' }}>
-                <button type="button" className="btn-wizard-next" onClick={onBackToHome} style={{ margin: '0 auto' }}>
+              <div style={{ marginTop: '2.5rem', display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                {onGoToPortal && (
+                  <button type="button" className="btn-wizard-next" onClick={onGoToPortal}>
+                    Ir a Mi Portal de Salud
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={onGoToPortal ? 'btn-secondary-action' : 'btn-wizard-next'}
+                  onClick={onBackToHome}
+                >
                   Volver a la Página Principal
                 </button>
               </div>

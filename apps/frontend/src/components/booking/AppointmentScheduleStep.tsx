@@ -22,6 +22,7 @@ import {
   formatLongDate,
   formatTime12,
   formatTimeRange,
+  isPastDate,
   startOfWeek,
   todayIso,
 } from './dateUtils';
@@ -64,8 +65,9 @@ export const AppointmentScheduleStep: React.FC<AppointmentScheduleStepProps> = (
   onEdit,
   today = todayIso(),
 }) => {
-  const [monthDate, setMonthDate] = useState<string>(selectedDate || today);
-  const [weekStart, setWeekStart] = useState<string>(startOfWeek(selectedDate || today));
+  const initialAnchorDate = selectedDate && !isPastDate(selectedDate, today) ? selectedDate : today;
+  const [monthDate, setMonthDate] = useState<string>(initialAnchorDate);
+  const [weekStart, setWeekStart] = useState<string>(startOfWeek(initialAnchorDate));
   const [weekSlots, setWeekSlots] = useState<SlotAvailability[]>([]);
   const [monthSlots, setMonthSlots] = useState<SlotAvailability[]>([]);
   const [isLoadingWeek, setIsLoadingWeek] = useState(true);
@@ -129,22 +131,28 @@ export const AppointmentScheduleStep: React.FC<AppointmentScheduleStepProps> = (
 
   const handleSelectDate = useCallback(
     (date: string) => {
+      if (isPastDate(date, today)) return;
       onSelectDate(date);
       setWeekStart(startOfWeek(date));
       setMonthDate((current) => (current.slice(0, 7) === date.slice(0, 7) ? current : date));
     },
-    [onSelectDate],
+    [onSelectDate, today],
   );
 
   const handleSelectTime = useCallback(
     (slot: SlotAvailability) => {
+      if (isPastDate(slot.date, today)) return;
       if (slot.date !== selectedDate) {
         onSelectDate(slot.date);
       }
       onSelectTime(slot.startTime);
     },
-    [onSelectDate, onSelectTime, selectedDate],
+    [onSelectDate, onSelectTime, selectedDate, today],
   );
+
+  const currentWeekStart = startOfWeek(today);
+  const isCurrentOrPastMonth = monthDate.slice(0, 7) <= today.slice(0, 7);
+  const isCurrentOrPastWeek = weekStart <= currentWeekStart;
 
   const handleToday = useCallback(() => {
     handleSelectDate(today);
@@ -233,9 +241,14 @@ export const AppointmentScheduleStep: React.FC<AppointmentScheduleStepProps> = (
           monthDate={monthDate}
           days={calendarDays}
           onSelectDate={handleSelectDate}
-          onPrevMonth={() => setMonthDate((current) => addMonths(current, -1))}
+          onPrevMonth={() => {
+            if (!isCurrentOrPastMonth) {
+              setMonthDate((current) => addMonths(current, -1));
+            }
+          }}
           onNextMonth={() => setMonthDate((current) => addMonths(current, 1))}
           onToday={handleToday}
+          disablePrevMonth={isCurrentOrPastMonth}
         />
 
         <section className="apx-daypanel" aria-label="Detalle de la fecha seleccionada">
@@ -375,10 +388,15 @@ export const AppointmentScheduleStep: React.FC<AppointmentScheduleStepProps> = (
             </div>
             <WeekNavigation
               rangeLabel={week.rangeLabel}
-              onPrevWeek={() => setWeekStart((current) => addDays(current, -7))}
+              onPrevWeek={() => {
+                if (!isCurrentOrPastWeek) {
+                  setWeekStart((current) => addDays(current, -7));
+                }
+              }}
               onNextWeek={() => setWeekStart((current) => addDays(current, 7))}
-              onCurrentWeek={() => setWeekStart(startOfWeek(today))}
-              isCurrentWeek={weekStart === startOfWeek(today)}
+              onCurrentWeek={() => setWeekStart(currentWeekStart)}
+              isCurrentWeek={weekStart === currentWeekStart}
+              disablePrevWeek={isCurrentOrPastWeek}
             />
           </header>
 

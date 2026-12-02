@@ -14,7 +14,7 @@ describe('CitasSistema — Super E2E Test Suite (Anti-Colisión, Ciclo de Vida y
   const DOCTORA_MARIA_ID = 'e0000000-0000-4000-a000-000000000001'; // Lunes a Viernes 08:00 - 18:00
   const SERVICE_30MIN_ID = 'd0000000-0000-4000-a000-000000000003'; // Consulta Traumatológica (30 min)
   const SERVICE_60MIN_ID = 'd0000000-0000-4000-a000-000000000001'; // Evaluación Física (60 min)
-  const TEST_WEDNESDAY = '2026-11-25'; // Wednesday
+  const TEST_WEDNESDAY = '2027-11-24'; // Wednesday
 
   let adminToken: string;
   let doctorToken: string;
@@ -275,7 +275,7 @@ describe('CitasSistema — Super E2E Test Suite (Anti-Colisión, Ciclo de Vida y
         .send({
           professionalId: DOCTOR_CARLOS_ID,
           serviceId: SERVICE_30MIN_ID,
-          appointmentDate: '2026-11-29', // Sunday
+          appointmentDate: '2027-11-28', // Sunday
           startTime: '10:00',
           patientFirstName: 'Test',
           patientLastName: 'Domingo',

@@ -24,7 +24,7 @@ describe('App Root Component Navigation', () => {
   it('navigates to Login page when clicking Acceder and returns to home', () => {
     render(<App />);
 
-    const loginBtn = screen.getByRole('button', { name: /Acceder/i });
+    const [loginBtn] = screen.getAllByRole('button', { name: /Acceder/i });
     fireEvent.click(loginBtn);
 
     expect(screen.getByRole('heading', { name: /Acceso al Personal VitalSalud/i })).toBeInTheDocument();

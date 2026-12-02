@@ -195,8 +195,19 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
               <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.6;">
                 • Preséntate <strong>10 minutos antes</strong> de tu horario reservado.<br />
                 • Lleva tu documento de identidad (DNI o CE) y tu código de reserva.<br />
-                • ¿Necesitas reprogramar o cancelar? Contáctanos al <strong>{{clinic_phone}}</strong>.
+                • ¿Necesitas reprogramar o cancelar? Contáctanos al <strong>{{clinic_phone}}</strong> o gestiona tu cita en línea.
               </p>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Self-service Action CTA -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 22px;">
+          <tr>
+            <td align="center">
+              <a href="{{manage_url}}" style="display: inline-block; background-color: #0d9488; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 24px; border-radius: 10px;">
+                Gestionar, Reprogramar o Cancelar Cita
+              </a>
             </td>
           </tr>
         </table>
@@ -216,6 +227,7 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
       'clinic_phone',
       'amount',
       'payment_method',
+      'manage_url',
     ],
   },
   {

@@ -1,3 +1,4 @@
+import { resolve } from 'path';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -26,7 +27,14 @@ import { TenantMiddleware } from './common/middleware/tenant.middleware';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['.env.local', '.env', '../../.env'],
+      envFilePath: [
+        resolve(__dirname, '../.env.local'),
+        resolve(__dirname, '../.env'),
+        resolve(__dirname, '../../../.env.local'),
+        resolve(__dirname, '../../../.env'),
+        '.env.local',
+        '.env',
+      ],
     }),
     EventEmitterModule.forRoot(),
     ThrottlerModule.forRootAsync({

@@ -3,7 +3,7 @@
 Plataforma SaaS multi-tenant marca blanca para la gestión integral de clínicas médicas y centros de rehabilitación física, diseñada para médicos, fisioterapeutas, personal de recepción, administradores y pacientes.
 
 <p align="center">
-  <a href="https://github.com/Alessander9/SistemaCitas_ok"><img src="https://img.shields.io/badge/Tests-409%2F409%20Passing-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests Passing" /></a>
+  <a href="https://github.com/Alessander9/SistemaCitas_ok"><img src="https://img.shields.io/badge/Tests-423%2F423%20Passing-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests Passing" /></a>
   <a href="https://github.com/Alessander9/SistemaCitas_ok"><img src="https://img.shields.io/badge/Backend-NestJS%2011%20%2B%20TS%205.7-e0234e?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS 11" /></a>
   <a href="https://github.com/Alessander9/SistemaCitas_ok"><img src="https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite%206-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 19" /></a>
   <a href="https://github.com/Alessander9/SistemaCitas_ok"><img src="https://img.shields.io/badge/Database-PostgreSQL%2016+-4169e1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16+" /></a>
@@ -19,17 +19,17 @@ Plataforma SaaS multi-tenant marca blanca para la gestión integral de clínicas
 
 **CitasSistema** digitaliza y centraliza el flujo operativo, clínico y financiero de centros de salud ambulatorios y de rehabilitación:
 
-- **Portal Público y Reserva de Citas en Línea:** Flujo asistido de agendamiento con selección de sede, especialidad, servicio y profesional médico; visualización de bloques de horarios disponibles en tiempo real; autocompletado de datos del paciente mediante consulta de DNI (Decolecta / RENIEC); protección anti-bot con Cloudflare Turnstile; y emisión de comprobante digital inmediato con opción de pago en línea o pago presencial en recepción.
+- **Portal Público, Reserva en Línea y Autogestión por Correo:** Flujo asistido de agendamiento (6 pasos) con bloqueo de fechas pasadas en calendario y backend, disponibilidad en tiempo real, autocompletado de paciente por DNI (Decolecta / RENIEC), detección de **paciente recurrente** con atajo de 1 clic (*"Repetir con tu último especialista"*), protección anti-bot con Cloudflare Turnstile y enlaces firmados (HMAC-SHA256) en el correo de confirmación para confirmar asistencia, reprogramar o cancelar liberando el horario al instante.
 - **Prevención Atómica de Dobles Reservas (Zero Double-Booking):** Serialización transaccional mediante bloqueos consultivos a nivel de motor PostgreSQL (`pg_advisory_xact_lock`) sobre el profesional y fecha de consulta, garantizando cero colisiones ante peticiones concurrentes simultáneas.
-- **Recepción, Admisión y Triaje en Tiempo Real:** Tablero interactivo (Kanban) para el personal de admisión, registro de llegada del paciente en 1 clic (check-in), cobro presencial en ventanilla y validación de consentimientos informados.
-- **Historia Clínica Electrónica (HCE) Especializada:** Registro cronológico estructurado, anamnesis, antecedentes clínicos, toma de signos vitales tipados, diagnósticos estandarizados CIE-10, medición de dolor mediante escala visual analógica EVA (0–10) y sesiones de tratamiento/fisioterapia.
+- **Recepción, Admisión y Triaje en Tiempo Real:** Tablero interactivo (Lista y Kanban) conectado 100% a datos reales de PostgreSQL, registro de llegada del paciente en 1 clic (check-in), búsqueda por DNI/RENIEC en mostrador, cobro presencial (Efectivo, Yape, Plin, Tarjeta) y validación de consentimientos informados.
+- **Historia Clínica Electrónica (HCE) Especializada y Pre-carga Clínica:** Registro cronológico estructurado con pre-carga automática de la última nota SOAP y último nivel EVA en pacientes recurrentes, signos vitales tipados, diagnósticos CIE-10, escala EVA (0–10), descuento automático del kit de insumos del servicio en Kardex al finalizar y botón manual **"Enviar receta + rutina de ejercicios"** por Brevo.
 - **Mapeo Anatómico del Dolor 2D/3D:** Exploración corporal jerárquica con más de 170 puntos anatómicos (segmentos óseo-musculares, puntos gatillo y lateralidad) junto con un visor 3D interactivo en Three.js con carga dinámica bajo demanda.
 - **Asistente Clínico de Voz Bilateral ("Chanfainita"):** Asistente ambiental que procesa el diálogo médico-paciente durante la consulta médica, autocompleta los campos de la historia clínica en pantalla, preselecciona insumos de consumo médico y genera una explicación en lenguaje claro para el paciente lista para enviar por WhatsApp.
 - **Módulo de Caja Chica (POS) y Arqueo:** Apertura de turnos con saldo inicial, registro de ingresos (efectivo, Yape/Plin, transferencias, tarjetas POS), egresos operativos, balance de saldo en tiempo real y conciliación estricta de cierre con arqueo físico.
 - **Control de Inventario Kardex con Deducción Automática:** Catálogo de productos e insumos médicos, alertas de stock mínimo, registro detallado de movimientos de entrada/salida y descuento automático de insumos al completar cada atención médica.
-- **Arquitectura Orientada a Eventos:** Desacoplamiento asíncrono con `@nestjs/event-emitter` para el envío de correos transaccionales (Resend / Brevo) y notificaciones de agenda a profesionales mediante Bot de Telegram sin demorar la respuesta HTTP al usuario.
-- **SaaS Marca Blanca Dinámico (White-Label):** Gobernanza multi-sede que permite a cada clínica configurar su propio logotipo, paleta corporativa de colores, eslogan, nombre de asistente virtual y control de activación/suspensión desde el panel SuperAdmin.
-- **Control de Acceso Basado en Roles (RBAC):** 5 portales con permisos granulares para Super Administrador, Administrador de Clínica, Médico Especialista, Recepción y Paciente.
+- **Arquitectura Orientada a Eventos y Recordatorios 24h:** Desacoplamiento asíncrono con `@nestjs/event-emitter` para correos transaccionales (Brevo / Resend), cron automático de recordatorios **1 día antes** de la cita y notificaciones de agenda mediante Bot de Telegram sin demorar la respuesta HTTP al usuario.
+- **SaaS Marca Blanca Dinámico y Onboarding Automático:** Gobernanza multi-sede desde Super Admin que al crear una clínica siembra automáticamente sus plantillas de correo, protocolos clínicos base, servicio/especialidad y horarios estándar enviando credenciales por Brevo, además de notificaciones automáticas de suspensión/reactivación.
+- **Control de Acceso Basado en Roles (RBAC) y Navegación Unificada:** 5 portales con permisos granulares (Super Admin, Admin Clínica, Profesional, Recepción y Paciente), menú lateral, barra superior con búsqueda rápida `⌘K`, accesos rápidos (`SpeedDialFAB`) y barra móvil filtrados estrictamente por rol.
 
 ---
 
@@ -601,6 +601,9 @@ npm run test:e2e
 
 # Ejecutar smoke test automatizado en navegador Chromium real
 npm run test:e2e:browser
+
+# Ejecutar batería real end-to-end de los 5 roles (7 fases contra backend y PostgreSQL en vivo)
+node scripts/qa-full-role-battery.mjs
 
 # Ejecutar verificación estricta de linting (0 advertencias permitidas)
 npm run lint

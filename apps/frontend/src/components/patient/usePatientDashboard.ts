@@ -10,100 +10,15 @@ import {
   NewBookingInput,
 } from './types';
 
-const INITIAL_UPCOMING: PatientUpcomingAppointment = {
-  id: 'apt-next-1',
-  title: 'Terapia Manual Ortopédica',
-  durationLabel: '45 min',
-  doctorName: 'Dra. María González',
-  doctorSpecialty: 'Fisioterapia y Rehabilitación',
-  doctorInitials: 'MG',
-  dateLabel: 'Jueves, 10 de Septiembre',
-  timeLabel: '10:00 AM',
-  countdownLabel: 'En 7 días',
-  mode: 'presencial',
-  locationLabel: 'Sede San Isidro · Box 102 (Piso 1)',
-  status: 'confirmed',
-};
-
-const INITIAL_PAST_APPOINTMENTS: PatientPastAppointment[] = [
-  {
-    id: 'h-1',
-    day: '24',
-    month: 'Ago',
-    fullDate: '24 de Agosto · 09:30 AM',
-    title: 'Evaluación Inicial de Columna Lumbar',
-    doctorName: 'Dra. María González',
-    summary: 'Inicio de plan de 10 sesiones de rehabilitación lumbar con terapia manual.',
-  },
-  {
-    id: 'h-2',
-    day: '18',
-    month: 'Ago',
-    fullDate: '18 de Agosto · 11:00 AM',
-    title: 'Sesión de Terapia Manual y Descompresión',
-    doctorName: 'Lic. Andrés Paredes',
-    summary: 'Aplicación de calor terapéutico y liberación muscular con alivio inmediato.',
-  },
-];
-
-const INITIAL_PRESCRIPTIONS: PatientPrescription[] = [
-  {
-    id: 'rx-1',
-    code: 'RX-2026-088',
-    medication: 'Ibuprofeno 400mg',
-    schedule: 'Cada 8 horas por 3 días',
-    instructions: 'Tomar después de las comidas. Aplicar compresas de hielo 15 min al llegar a casa.',
-    issuedDate: '10 Sep 2026',
-    validUntil: '15 Sep 2026',
-    doctorName: 'Dra. María González',
-    isActive: true,
-  },
-  {
-    id: 'rx-2',
-    code: 'RX-2026-042',
-    medication: 'Complejo B Forte (3 dosis)',
-    schedule: '1 ampolla interdiaria',
-    instructions: 'Aplicación en tópico de enfermería de la clínica.',
-    issuedDate: '24 Ago 2026',
-    validUntil: '30 Ago 2026',
-    doctorName: 'Dra. María González',
-    isActive: false,
-  },
-];
-
-const INITIAL_RECEIPTS: PatientReceipt[] = [
-  {
-    id: 'rec-1',
-    number: 'B001-000491',
-    concept: 'Sesión de Fisioterapia',
-    date: '24 Ago 2026',
-    paymentMethod: 'Tarjeta Visa',
-    amount: 'S/ 80.00',
-  },
-  {
-    id: 'rec-2',
-    number: 'B001-000420',
-    concept: 'Consulta Inicial Diagnóstica',
-    date: '18 Ago 2026',
-    paymentMethod: 'Yape',
-    amount: 'S/ 120.00',
-  },
-];
-
-const INITIAL_TREATMENT: PatientTreatmentProgress = {
-  title: 'Rehabilitación de Columna Lumbar',
-  completedSessions: 8,
-  totalSessions: 10,
-  startedDate: '12 Ago 2026',
-  homeTip: 'Realiza estiramientos suaves de espalda baja 10 min por la noche y evita cargar peso.',
-  painStart: 8,
-  painCurrent: 2,
-  checkpoints: [
-    { session: 'Sesión 1', date: '18 Ago', score: 8, level: 'high', label: 'Dolor alto', note: 'Inicio del tratamiento' },
-    { session: 'Sesión 3', date: '25 Ago', score: 6, level: 'mid', label: 'Moderado', note: 'Mejoría al flexionar' },
-    { session: 'Sesión 5', date: '01 Sep', score: 4, level: 'mid', label: 'Leve', note: 'Mayor movilidad diaria' },
-    { session: 'Sesión 8', date: '08 Sep', score: 2, level: 'low', label: 'Mínimo', note: 'Muy cerca del alta' },
-  ],
+const EMPTY_TREATMENT: PatientTreatmentProgress = {
+  title: 'Sin plan de tratamiento activo',
+  completedSessions: 0,
+  totalSessions: 0,
+  startedDate: '—',
+  homeTip: 'Cuando tu especialista registre un plan terapéutico, tus indicaciones aparecerán aquí.',
+  painStart: 0,
+  painCurrent: 0,
+  checkpoints: [],
 };
 
 function getInitials(name: string): string {
@@ -115,25 +30,83 @@ function getInitials(name: string): string {
 }
 
 export function usePatientDashboard(patientName: string) {
-  const [upcomingAppointment, setUpcomingAppointment] = useState<PatientUpcomingAppointment | null>(
-    INITIAL_UPCOMING,
-  );
-  const [pastAppointments] = useState<PatientPastAppointment[]>(INITIAL_PAST_APPOINTMENTS);
-  const [prescriptions, setPrescriptions] = useState<PatientPrescription[]>(INITIAL_PRESCRIPTIONS);
-  const [receipts] = useState<PatientReceipt[]>(INITIAL_RECEIPTS);
-  const [treatment] = useState<PatientTreatmentProgress>(INITIAL_TREATMENT);
+  const [upcomingAppointment, setUpcomingAppointment] = useState<PatientUpcomingAppointment | null>(null);
+  const [pastAppointments, setPastAppointments] = useState<PatientPastAppointment[]>([]);
+  const [prescriptions, setPrescriptions] = useState<PatientPrescription[]>([]);
+  const [receipts] = useState<PatientReceipt[]>([]);
+  const [treatment] = useState<PatientTreatmentProgress>(EMPTY_TREATMENT);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const profile: PatientProfileInfo = {
     fullName: patientName,
-    documentNumber: '74918230',
-    clinicName: 'Clínica VitalSalud · Sede San Isidro',
-    email: 'paciente@clinica.pe',
-    phone: '+51 987 654 321',
-    bloodType: 'O+',
+    documentNumber: '—',
+    clinicName: 'Clínica VitalSalud',
+    email: '—',
+    phone: '—',
+    bloodType: '—',
     allergies: 'Ninguna registrada',
-    emergencyContact: 'María Quispe · +51 991 223 344',
+    emergencyContact: '—',
   };
+
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) return;
+    const clinicId = getActiveClinicId();
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (clinicId) headers['x-clinic-id'] = clinicId;
+
+    fetch('/api/appointments', { headers })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: Array<Record<string, unknown>>) => {
+        if (!Array.isArray(rows)) return;
+        const today = new Date().toISOString().split('T')[0];
+        const future = rows.filter(
+          (a) => String(a.appointmentDate || '') >= today && a.status !== 'cancelled' && a.status !== 'completed',
+        );
+        const past = rows.filter(
+          (a) => String(a.appointmentDate || '') < today || a.status === 'completed',
+        );
+
+        if (future.length > 0) {
+          const next = future[0];
+          const docName = String(next.professionalName || 'Especialista');
+          setUpcomingAppointment({
+            id: String(next.id),
+            title: String(next.serviceName || 'Consulta Médica'),
+            durationLabel: '45 min',
+            doctorName: docName,
+            doctorSpecialty: 'Atención Especializada',
+            doctorInitials: getInitials(docName),
+            dateLabel: String(next.appointmentDate || ''),
+            timeLabel: String(next.startTime || ''),
+            countdownLabel: 'Próxima cita',
+            mode: 'presencial',
+            locationLabel: 'Sede Principal',
+            status: next.status === 'pending' ? 'pending' : 'confirmed',
+          });
+        } else {
+          setUpcomingAppointment(null);
+        }
+
+        setPastAppointments(
+          past.map((a) => {
+            const dt = String(a.appointmentDate || '');
+            const day = dt.slice(8, 10) || '—';
+            const month = dt.slice(5, 7) || '—';
+            return {
+              id: String(a.id),
+              day,
+              month,
+              fullDate: `${dt} · ${String(a.startTime || '')}`,
+              title: String(a.serviceName || 'Consulta Médica'),
+              doctorName: String(a.professionalName || 'Especialista'),
+              summary: String(a.notes || 'Atención registrada en sistema.'),
+            };
+          }),
+        );
+      })
+      .catch(() => null);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './AdminDashboard.css';
 import { MaterialIcon } from '../../components/ui/MaterialIcon';
+import { getAuthHeaders } from '../../services/api/http';
 
 interface AdminDashboardProps {
   userRole?: string;
@@ -9,76 +10,82 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
+interface AdminTodayAppointment {
+  id: string;
+  time: string;
+  patient: string;
+  doc: string;
+  service: string;
+  specialty: string;
+  doctor: string;
+  status: string;
+  statusLabel: string;
+  amount: string;
+}
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
-  userRole = 'Super Administrador',
-  userName = 'Alessander (Director Médico)',
+  userRole = 'Administrador',
+  userName = 'Usuario',
   onNavigate,
   onLogout,
 }) => {
   const [activeTab, setActiveTab] = useState<'today' | 'kpis'>('today');
+  const [todayAppointments, setTodayAppointments] = useState<AdminTodayAppointment[]>([]);
 
-  const todayAppointments = [
-    {
-      id: 'apt-101',
-      time: '09:00 AM',
-      patient: 'María Santos López',
-      doc: 'DNI 45892110',
-      service: 'Terapia Manual Ortopédica',
-      specialty: 'Fisioterapia',
-      doctor: 'Lic. María González',
-      status: 'completed',
-      statusLabel: 'Atendida',
-      amount: 'S/ 80.00',
-    },
-    {
-      id: 'apt-102',
-      time: '10:00 AM',
-      patient: 'Carlos Benítez Vega',
-      doc: 'DNI 72109845',
-      service: 'Rehabilitación Deportiva',
-      specialty: 'Fisioterapia',
-      doctor: 'Lic. María González',
-      status: 'in_progress',
-      statusLabel: 'En Consulta',
-      amount: 'S/ 100.00',
-    },
-    {
-      id: 'apt-103',
-      time: '11:00 AM',
-      patient: 'Rosa Morales Silva',
-      doc: 'DNI 09843211',
-      service: 'Consulta Traumatológica',
-      specialty: 'Traumatología',
-      doctor: 'Dr. Carlos Mendoza',
-      status: 'confirmed',
-      statusLabel: 'Confirmada',
-      amount: 'S/ 150.00',
-    },
-    {
-      id: 'apt-104',
-      time: '12:00 PM',
-      patient: 'Jorge Ramírez Castro',
-      doc: 'DNI 41209384',
-      service: 'Descarga Muscular',
-      specialty: 'Fisioterapia',
-      doctor: 'Lic. María González',
-      status: 'confirmed',
-      statusLabel: 'Confirmada',
-      amount: 'S/ 70.00',
-    },
-    {
-      id: 'apt-105',
-      time: '03:30 PM',
-      patient: 'Lucía Fernández Quispe',
-      doc: 'DNI 78341902',
-      service: 'Evaluación y Diagnóstico Inicial',
-      specialty: 'Fisioterapia',
-      doctor: 'Lic. María González',
-      status: 'pending',
-      statusLabel: 'Por Pagar',
-      amount: 'S/ 120.00',
-    },
-  ];
+  useEffect(() => {
+    let mounted = true;
+    const todayIso = new Date().toISOString().split('T')[0];
+    fetch(`/api/appointments?date=${todayIso}`, { headers: getAuthHeaders() })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!mounted || !Array.isArray(rows)) return;
+        const mapped: AdminTodayAppointment[] = rows.map((a: Record<string, unknown>, idx: number) => {
+          const st = String(a.status || 'confirmed').toLowerCase();
+          const statusLabel =
+            st === 'completed'
+              ? 'Atendida'
+              : st === 'in_progress'
+                ? 'En Consulta'
+                : st === 'cancelled'
+                  ? 'Cancelada'
+                  : st === 'pending'
+                    ? 'Pendiente'
+                    : 'Confirmada';
+          const price = Number(a.price ?? a.servicePrice ?? 0);
+          return {
+            id: String(a.id || `apt-${idx}`),
+            time: String(a.startTime || '—').slice(0, 5),
+            patient:
+              String(a.patientName || '').trim() ||
+              `${String(a.patientFirstName || '')} ${String(a.patientLastName || '')}`.trim() ||
+              'Paciente',
+            doc: a.patientDni ? `DNI ${String(a.patientDni)}` : '—',
+            service: String(a.serviceName || 'Consulta'),
+            specialty: String(a.specialtyName || ''),
+            doctor: String(a.professionalName || 'Por asignar'),
+            status: st,
+            statusLabel,
+            amount: `S/ ${price.toFixed(2)}`,
+          };
+        });
+        setTodayAppointments(mapped);
+      })
+      .catch(() => {
+        if (mounted) setTodayAppointments([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const completedCount = todayAppointments.filter((a) => a.status === 'completed').length;
+  const inProgressCount = todayAppointments.filter((a) => a.status === 'in_progress').length;
+  const totalAmount = todayAppointments.reduce((sum, a) => {
+    const num = Number(a.amount.replace(/[^\d.]/g, '')) || 0;
+    return sum + num;
+  }, 0);
+  const progressPct = todayAppointments.length > 0 ? Math.round((completedCount / todayAppointments.length) * 100) : 0;
+  const todayLabel = new Date().toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' });
 
   return (
     <div className="admin-dashboard-container">
@@ -136,20 +143,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span className="kpi-title">Citas de Hoy</span>
             <span className="kpi-icon"><MaterialIcon name="calendar_today" size={20} /></span>
           </div>
-          <div className="kpi-value">14</div>
+          <div className="kpi-value">{todayAppointments.length}</div>
           <div className="kpi-footer">
-            <span className="kpi-tag success">▲ 18%</span> vs. ayer (3 completadas, 1 en curso)
+            {completedCount} completadas, {inProgressCount} en curso
           </div>
         </div>
 
         <div className="kpi-card blue">
           <div className="kpi-header">
-            <span className="kpi-title">Ingresos Caja Hoy</span>
+            <span className="kpi-title">Ingresos Estimados Hoy</span>
             <span className="kpi-icon"><MaterialIcon name="payments" size={20} /></span>
           </div>
-          <div className="kpi-value">S/ 1,420.00</div>
+          <div className="kpi-value">S/ {totalAmount.toFixed(2)}</div>
           <div className="kpi-footer">
-            <span className="kpi-tag success">Abierta</span> Fondo inicial: S/ 150.00
+            Basado en citas agendadas hoy
           </div>
         </div>
 
@@ -158,20 +165,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span className="kpi-title">Pacientes Atendidos</span>
             <span className="kpi-icon"><MaterialIcon name="groups" size={20} /></span>
           </div>
-          <div className="kpi-value">8 / 14</div>
+          <div className="kpi-value">{completedCount} / {todayAppointments.length}</div>
           <div className="kpi-footer">
-            <span className="kpi-tag info">57%</span> Avance de la jornada
+            <span className="kpi-tag info">{progressPct}%</span> Avance de la jornada
           </div>
         </div>
 
         <div className="kpi-card amber">
           <div className="kpi-header">
-            <span className="kpi-title">Alertas de Inventario</span>
-            <span className="kpi-icon"><MaterialIcon name="inventory_2" size={20} /></span>
+            <span className="kpi-title">En Consulta</span>
+            <span className="kpi-icon"><MaterialIcon name="medical_services" size={20} /></span>
           </div>
-          <div className="kpi-value">2</div>
+          <div className="kpi-value">{inProgressCount}</div>
           <div className="kpi-footer">
-            <span className="kpi-tag warning">Stock Bajo</span> Gel Ultrasonido & Agujas
+            Atenciones activas en este momento
           </div>
         </div>
       </section>
@@ -259,7 +266,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <MaterialIcon name="assignment" size={22} color="#0284c7" />
               <span>Agenda en Vivo de Hoy</span>
             </h2>
-            <p className="section-subtext">Citas programadas para la fecha actual · 02 de Septiembre, 2026</p>
+            <p className="section-subtext">Citas programadas para la fecha actual · {todayLabel}</p>
           </div>
           <div className="tab-filters">
             <button
@@ -267,7 +274,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               className={`tab-btn ${activeTab === 'today' ? 'active' : ''}`}
               onClick={() => setActiveTab('today')}
             >
-              Todas las Citas (5)
+              Todas las Citas ({todayAppointments.length})
             </button>
           </div>
         </div>

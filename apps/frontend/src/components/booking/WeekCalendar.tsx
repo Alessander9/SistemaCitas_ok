@@ -44,11 +44,14 @@ export const WeekCalendar: React.FC<WeekCalendarProps> = ({
               type="button"
               key={day.date}
               className={`apx-agenda__dayhead${
-                day.date === selectedDate ? ' is-selected' : ''
-              }${day.isToday ? ' is-today' : ''}`}
+                day.date === selectedDate && !day.isPast ? ' is-selected' : ''
+              }${day.isToday ? ' is-today' : ''}${day.isPast ? ' is-past' : ''}`}
               style={{ gridColumn: index + 2, gridRow: 1 }}
-              aria-pressed={day.date === selectedDate}
-              onClick={() => onSelectDate(day.date)}
+              disabled={day.isPast}
+              aria-pressed={day.date === selectedDate && !day.isPast}
+              onClick={() => {
+                if (!day.isPast) onSelectDate(day.date);
+              }}
             >
               <span className="apx-agenda__dayname">{day.dateLabel}</span>
               <span className="apx-agenda__daymonth">{day.monthShort}</span>
@@ -60,8 +63,8 @@ export const WeekCalendar: React.FC<WeekCalendarProps> = ({
             <span
               key={`col-${day.date}`}
               className={`apx-agenda__col${
-                day.date === selectedDate ? ' is-selected' : ''
-              }${day.isToday ? ' is-today' : ''}`}
+                day.date === selectedDate && !day.isPast ? ' is-selected' : ''
+              }${day.isToday ? ' is-today' : ''}${day.isPast ? ' is-past' : ''}`}
               style={{ gridColumn: index + 2, gridRow: `2 / span ${rows}` }}
               aria-hidden="true"
             />
@@ -81,7 +84,9 @@ export const WeekCalendar: React.FC<WeekCalendarProps> = ({
 
           {week.days.map((day, dayIndex) =>
             day.slots.map((slot) => {
-              const state = resolveSlotVisualState(slot, selectedDate, selectedTime);
+              const state = day.isPast
+                ? 'unavailable'
+                : resolveSlotVisualState(slot, selectedDate, selectedTime);
               const startRow = Math.max(
                 2,
                 Math.round((timeToMinutes(slot.startTime) - rangeStartMinutes) / week.rowMinutes) + 2,

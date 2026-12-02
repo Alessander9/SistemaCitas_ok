@@ -11,6 +11,8 @@ import {
   fetchPainMap,
   generatePatientSummary,
   deductConfirmedSupplies,
+  fetchPatientConsultationPreload,
+  finalizeConsultationAutomation,
   SuggestedSupplyItem,
 } from '../../services/api';
 import { syncClinicalSaveToDoctorQueue } from '../../components/doctor/useDoctorDashboard';
@@ -63,42 +65,24 @@ interface ClinicalConsultationViewProps {
 }
 
 export function resolveClinicalPatient(p?: ClinicalPatientData | null) {
-  const name = p?.patientName || 'Carlos Benítez Vega';
-  const dni = p?.dni || '72109845';
-  const age = p?.age || '34 años';
-  const service = p?.service || 'Rehabilitación Deportiva';
-  const reason = p?.reason || 'Desgarro muscular en isquiotibiales derecho';
-  const notes = p?.notes || 'Paciente refiere disminución del dolor punzante tras termoterapia.';
-  const eva = p?.evaLast !== undefined ? p.evaLast : 6;
-  const sessionLabel = p?.sessionLabel || 'Sesión 3 de 5';
-  const sessionCurrent = p?.sessionCurrent ?? 3;
-  const sessionTotal = p?.sessionTotal ?? 5;
-  const treatmentPhase = p?.treatmentPhase || 'Fase 2 · Restauración de Movilidad y Rango';
+  const name = p?.patientName || 'Paciente';
+  const dni = p?.dni || '—';
+  const age = p?.age || '—';
+  const service = p?.service || 'Consulta Médica';
+  const reason = p?.reason || '';
+  const notes = p?.notes || '';
+  const eva = p?.evaLast !== undefined ? p.evaLast : 0;
+  const sessionLabel = p?.sessionLabel || 'Sesión 1';
+  const sessionCurrent = p?.sessionCurrent ?? 1;
+  const sessionTotal = p?.sessionTotal ?? 1;
+  const treatmentPhase = p?.treatmentPhase || 'Evaluación Inicial';
   const appliedTechniques =
-    p?.appliedTechniques && p.appliedTechniques.length > 0
-      ? p.appliedTechniques
-      : ['Terapia Manual Ortopédica', 'Ultrasonido Terapéutico', 'Electroterapia (TENS / EMS)'];
-  const homeRecommendations =
-    p?.homeRecommendations ||
-    'Aplicar compresas frías 15 min y estiramientos suaves de isquiotibiales.';
-  const physicalExam =
-    p?.physicalExam ||
-    'Palpación dolorosa moderada en vientre muscular de bíceps femoral derecho. Movilidad de rodilla conservada, molestia leve a flexión resistida.';
-  const diagnosis =
-    p?.diagnosis || 'S76.3 - Traumatismo de músculo y tendón isquiotibial posterior';
-  const emergencyContact = p?.emergencyContact || 'Patricia Vega (Madre) — 991 223 344';
-  const meds: ClinicalMedicationItem[] =
-    p?.meds && p.meds.length > 0
-      ? p.meds
-      : [
-          {
-            medicationName: 'Ibuprofeno 400mg',
-            dose: '1 comprimido',
-            route: 'Oral',
-            frequency: 'Cada 8 horas después de comidas',
-            duration: 'Por 3 días',
-          },
-        ];
+    p?.appliedTechniques && p.appliedTechniques.length > 0 ? p.appliedTechniques : [];
+  const homeRecommendations = p?.homeRecommendations || '';
+  const physicalExam = p?.physicalExam || '';
+  const diagnosis = p?.diagnosis || '';
+  const emergencyContact = p?.emergencyContact || '—';
+  const meds: ClinicalMedicationItem[] = p?.meds && p.meds.length > 0 ? p.meds : [];
 
   const initials =
     p?.initials ||
@@ -199,6 +183,8 @@ export const ClinicalConsultationView: React.FC<ClinicalConsultationViewProps> =
     Array<SuggestedSupplyItem & { selected: boolean }>
   >([]);
   const [kardexMessage, setKardexMessage] = useState<string | null>(null);
+  const [isSendingRecipeEmail, setIsSendingRecipeEmail] = useState(false);
+  const [recipeEmailStatus, setRecipeEmailStatus] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   const handleSpeakBriefing = useCallback(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -385,8 +371,28 @@ export const ClinicalConsultationView: React.FC<ClinicalConsultationViewProps> =
           }
         })
         .catch(() => null);
+
+      // Precarga automática de última nota SOAP, EVA previo y mapa de dolor de paciente recurrente
+      fetchPatientConsultationPreload(patientId)
+        .then((preload) => {
+          if (!preload || !preload.isReturning) return;
+          if (preload.previousPainPoints.length > 0) {
+            setPainPoints((prev) => (prev.length === 0 ? preload.previousPainPoints : prev));
+          }
+          if (preload.previousEva !== null) {
+            setPainScale((prev) => (prev === currentPatient.eva ? preload.previousEva! : prev));
+          }
+          if (preload.lastRecord?.notes) {
+            setAnamnesis((prev) =>
+              prev === currentPatient.notes
+                ? `[Historial previo]: ${preload.lastRecord!.notes}\n${prev}`
+                : prev,
+            );
+          }
+        })
+        .catch(() => null);
     }
-  }, [patientId, medicalRecordId, sessionId]);
+  }, [patientId, medicalRecordId, sessionId, currentPatient.eva, currentPatient.notes]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -435,8 +441,59 @@ export const ClinicalConsultationView: React.FC<ClinicalConsultationViewProps> =
       }
     }
 
+    // Automatización al finalizar: solo descuento de kit estándar en Kardex (el envío de correo es manual mediante botón)
+    if (confirmedSupplies.length === 0) {
+      void finalizeConsultationAutomation({
+        patientId: patientId || patientData?.id,
+        patientName: currentPatient.patientName,
+        serviceName: currentPatient.service,
+        sendEmail: false,
+      });
+    }
+
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3500);
+  };
+
+  const handleSendRecipeAndExercisesEmail = async () => {
+    setIsSendingRecipeEmail(true);
+    setRecipeEmailStatus(null);
+    try {
+      const prescriptionSummary = medications
+        .map((m) => `${m.medicationName} (${m.dose}, ${m.frequency}, ${m.duration})`)
+        .join(' · ');
+
+      const res = await finalizeConsultationAutomation({
+        patientId: patientId || patientData?.id,
+        patientName: currentPatient.patientName,
+        serviceName: currentPatient.service,
+        diagnosis,
+        prescriptionSummary: prescriptionSummary || undefined,
+        homeExercises: treatmentPlan || currentPatient.homeRecommendations || undefined,
+        sendEmail: true,
+        skipKardex: true,
+      });
+
+      if (res?.emailSent) {
+        setRecipeEmailStatus({
+          type: 'ok',
+          text: `Receta y rutina de ejercicios enviadas a ${res.recipientEmail || 'el correo del paciente'}.`,
+        });
+      } else {
+        setRecipeEmailStatus({
+          type: 'error',
+          text: 'No se pudo enviar: verifica que el paciente tenga un correo registrado.',
+        });
+      }
+    } catch {
+      setRecipeEmailStatus({
+        type: 'error',
+        text: 'Error de conexión al enviar la receta y rutina por correo.',
+      });
+    } finally {
+      setIsSendingRecipeEmail(false);
+      setTimeout(() => setRecipeEmailStatus(null), 5000);
+    }
   };
 
   return (
@@ -528,9 +585,9 @@ export const ClinicalConsultationView: React.FC<ClinicalConsultationViewProps> =
                 gap: '4px',
               }}
               onClick={onNavigateToBooking}
-              title="Agendar próxima sesión o interconsulta para este paciente"
+              title="Ver mi agenda semanal de consultas"
             >
-              <MaterialIcon name="calendar_today" size={16} /> Agendar Siguiente Cita ↗
+              <MaterialIcon name="calendar_today" size={16} /> Mi Agenda Semanal ↗
             </button>
           )}
 
@@ -868,11 +925,30 @@ export const ClinicalConsultationView: React.FC<ClinicalConsultationViewProps> =
               setSummaryCopied={setSummaryCopied}
             />
 
+            {recipeEmailStatus && (
+              <div
+                role="status"
+                style={{
+                  marginTop: '0.75rem',
+                  padding: '0.65rem 1rem',
+                  borderRadius: '10px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  background: recipeEmailStatus.type === 'ok' ? '#f0fdf4' : '#fef2f2',
+                  color: recipeEmailStatus.type === 'ok' ? '#15803d' : '#b91c1c',
+                  border: `1px solid ${recipeEmailStatus.type === 'ok' ? '#bbf7d0' : '#fecaca'}`,
+                }}
+              >
+                {recipeEmailStatus.text}
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
+                flexWrap: 'wrap',
                 gap: '0.85rem',
                 marginTop: '0.5rem',
                 paddingTop: '1.15rem',
@@ -885,7 +961,28 @@ export const ClinicalConsultationView: React.FC<ClinicalConsultationViewProps> =
                 style={{ padding: '0.7rem 1.45rem', fontSize: '0.86rem', fontWeight: 700 }}
                 onClick={onBack}
               >
-                Cancelar
+                ← Volver a Mi Cola
+              </button>
+              <button
+                type="button"
+                disabled={isSendingRecipeEmail}
+                onClick={handleSendRecipeAndExercisesEmail}
+                style={{
+                  padding: '0.7rem 1.35rem',
+                  fontSize: '0.86rem',
+                  fontWeight: 800,
+                  borderRadius: '10px',
+                  border: '1.5px solid #0d9488',
+                  background: '#f0fdfa',
+                  color: '#0f766e',
+                  cursor: isSendingRecipeEmail ? 'wait' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <MaterialIcon name="mail" size={18} />
+                <span>{isSendingRecipeEmail ? 'Enviando...' : 'Enviar receta + rutina de ejercicios'}</span>
               </button>
               <button
                 type="submit"

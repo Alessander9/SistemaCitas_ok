@@ -18,11 +18,13 @@ import {
 } from '../../components/admin/cash/useCashRegister';
 
 interface CashRegisterPageProps {
+  onBack?: () => void;
   onNavigateToInventory?: () => void;
   onNavigateToBooking?: () => void;
 }
 
 export function CashRegisterPage({
+  onBack,
   onNavigateToInventory,
   onNavigateToBooking,
 }: CashRegisterPageProps = {}) {
@@ -82,6 +84,12 @@ export function CashRegisterPage({
         </div>
 
         <div className="cash-header-right">
+          {onBack && (
+            <button type="button" className="cash-btn ghost" onClick={onBack}>
+              <MaterialIcon name="arrow_back" size={15} />
+              <span>Volver</span>
+            </button>
+          )}
           {onNavigateToBooking && (
             <button type="button" className="cash-btn ghost" onClick={onNavigateToBooking}>
               <MaterialIcon name="calendar_today" size={15} />
